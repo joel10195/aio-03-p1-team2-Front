@@ -1,37 +1,117 @@
-import { useState } from 'react'
-import { DataTable, Heading, Panel } from '../../shared/components/UI'
-import FeedbackForm from './FeedbackForm'
-import { useFeedback } from './useFeedback'
+import PageHeading from '../../shared/components/PageHeading.jsx'
+import Pagination from '../../shared/components/Pagination.jsx'
+import { useNavigationLock } from '../../shared/hooks/useNavigationLock.js'
+import { useFeedback } from './useFeedback.js'
+import FeedbackEditor from './FeedbackEditor.jsx'
+import FeedbackFilters from './FeedbackFilters.jsx'
+import FeedbackList from './FeedbackList.jsx'
+import './feedback-page.css'
 
-function FeedbackStatus({ item, onSave }) {
-  const [status, setStatus] = useState(item.status)
-  return <div className="admin-actions"><select className="camera-select" aria-label={`${item.title} 처리 상태`} value={status} onChange={event => setStatus(event.target.value)}><option>처리 대기</option><option>확인 중</option><option>처리 완료</option></select><button type="button" onClick={() => onSave(item.id, status)}>저장</button></div>
-}
-
-export default function FeedbackPage({ admin }) {
-  const { items, save, remove, updateStatus } = useFeedback()
-  const [editing, setEditing] = useState(null)
-  const [message, setMessage] = useState('')
-  const visible = admin ? items : items.filter(item => item.user === 'user01')
-  function deleteItem(id) {
-    remove(id)
-    if (editing?.id === id) setEditing(null)
-    setMessage('피드백을 삭제했어요.')
-  }
-
-  return <section>
-    <Heading title={admin ? '고객 피드백 관리' : '고객 피드백'} description={admin ? '전체 사용자의 의견을 확인하고 처리 상태를 관리해요.' : 'AI 분석 결과가 맞았는지 의견을 남기고 관리해요.'} />
-    {admin ? <div className="admin-note">전체 사용자의 피드백을 확인하고 처리 상태를 관리합니다.</div> : <div className="feedback-toolbar"><span className="muted">내가 작성한 피드백</span><button type="button" className="button primary" onClick={() => { setEditing({}); setMessage('') }}>+ 피드백 작성</button></div>}
-    <p role="status" className="save-message">{message}</p>
-    {!admin && editing && <FeedbackForm key={editing.id || 'new'} initial={editing.id ? editing : null} onCancel={() => setEditing(null)} onSave={draft => { save(draft); setEditing(null); setMessage('피드백을 저장했어요.') }} />}
-    <Panel className="feedback-panel">
-      {admin ? <DataTable columns={['작성일', '사용자', '유형', '내용', '처리 상태', '관리']}>
-        {visible.map(item => <tr key={item.id}><td>{item.date}</td><td>{item.user}</td><td>{item.kind}</td><td className="feedback-content-cell">{item.content}</td><td><FeedbackStatus item={item} onSave={(id, status) => { updateStatus(id, status); setMessage('처리 상태를 저장했어요.') }} /></td><td><div className="admin-actions"><button type="button" className="delete" onClick={() => deleteItem(item.id)}>삭제</button></div></td></tr>)}
-        {!visible.length && <tr><td colSpan={6} className="empty-state">등록된 피드백이 없어요.</td></tr>}
-      </DataTable> : <div className="feedback-list">
-        {visible.map(item => <article className="feedback-item" key={item.id}><div><div className="feedback-title">{item.title}</div><div className="feedback-meta">{item.kind} · {item.date} · {item.status}</div><div className="feedback-copy">{item.content}</div></div><div className="admin-actions"><button type="button" onClick={() => { setEditing(item); setMessage('') }}>수정</button><button type="button" className="delete" onClick={() => deleteItem(item.id)}>삭제</button></div></article>)}
-        {!visible.length && <p className="empty-state">작성한 피드백이 없어요. 첫 의견을 남겨 주세요.</p>}
-      </div>}
-    </Panel>
-  </section>
+export default function FeedbackPage({ client, user, onUnauthorized, onBusyChange }) {
+  const feedback = useFeedback({ client, user, onUnauthorized })
+  useNavigationLock(feedback.busy, onBusyChange)
+  const { adminView, isAdmin, busy, editor, message, actionError, page, loading, listError } =
+    feedback
+  return (
+    <div className="feedback-page">
+      <PageHeading
+        title={adminView ? '고객 피드백 관리' : '고객 피드백'}
+        description={
+          adminView
+            ? '사용자의 의견을 확인하고 처리 상태와 답변을 관리해요.'
+            : '개선할 점이나 불편한 상황을 알려주세요.'
+        }
+      />
+      {isAdmin && (
+        <div className="feedback-views" aria-label="피드백 조회 범위">
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            aria-pressed={adminView}
+            onClick={() => feedback.switchView(true)}
+          >
+            전체 피드백
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            aria-pressed={!adminView}
+            onClick={() => feedback.switchView(false)}
+          >
+            내 피드백
+          </button>
+        </div>
+      )}
+      <div className="feedback-toolbar">
+        <span className="muted">
+          {adminView ? '전체 피드백' : '내가 작성한 피드백'}
+          {!loading && !listError ? ` · ${page.total}건` : ''}
+        </span>
+        {!adminView && (
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy}
+            onClick={() => feedback.openEditor('create')}
+          >
+            + 피드백 작성
+          </button>
+        )}
+      </div>
+      <p className="feedback-message" role="status">
+        {message}
+      </p>
+      {actionError && (
+        <p className="form-error alert-box" role="alert">
+          {actionError}
+        </p>
+      )}
+      {editor && (
+        <FeedbackEditor
+          editor={editor}
+          form={feedback.form}
+          setForm={feedback.setForm}
+          busy={busy}
+          onSubmit={feedback.submit}
+          onCancel={() => {
+            feedback.setEditor(null)
+            feedback.setActionError('')
+          }}
+        />
+      )}
+      <FeedbackFilters
+        kind={feedback.kind}
+        setKind={feedback.setKind}
+        status={feedback.status}
+        setStatus={feedback.setStatus}
+        setOffset={feedback.setOffset}
+        busy={busy}
+        loading={loading}
+        refresh={feedback.refresh}
+      />
+      <FeedbackList
+        page={page}
+        loading={loading}
+        listError={listError}
+        kind={feedback.kind}
+        status={feedback.status}
+        adminView={adminView}
+        busy={busy}
+        openEditor={feedback.openEditor}
+        remove={feedback.remove}
+        refresh={feedback.refresh}
+      />
+      {!loading && !listError && (
+        <Pagination
+          total={page.total}
+          offset={feedback.offset}
+          pageSize={feedback.pageSize}
+          busy={busy}
+          onChange={feedback.setOffset}
+        />
+      )}
+    </div>
+  )
 }
