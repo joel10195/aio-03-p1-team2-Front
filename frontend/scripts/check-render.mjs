@@ -30,10 +30,10 @@ async function check(path, props, expected) {
   return html
 }
 
-await check('src/app/App.jsx', {}, ['우리집 노트캠', '페이지 메뉴', '실시간 보기', '예시 데이터'])
+await check('src/app/PreviewApp.jsx', {}, ['우리집 노트캠', '페이지 메뉴', '실시간 보기', '예시 데이터'])
 for (const page of ['profile', 'status', 'events', 'feedback']) {
   location.hash = `#${page}`
-  await check('src/app/App.jsx', {}, ['aria-current="page"'])
+  await check('src/app/PreviewApp.jsx', {}, ['aria-current="page"'])
 }
 await check('src/features/live/LivePage.jsx', { admin: false }, ['거실', '최근 움직임', '커튼 움직임'])
 await check('src/features/live/LivePage.jsx', { admin: true }, ['카메라 선택', 'user02 · 현관'])

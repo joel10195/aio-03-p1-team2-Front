@@ -1,0 +1,3 @@
+import { formatDate as date } from '../../shared/utils/formatDate.js'
+
+export default function EventPanel({ events, logs, admin }) { const rows = admin ? logs : events; return <section className="dashboard-panel table-panel"><div className="panel-title"><h2>{admin ? '관리자 감사 로그' : '이벤트 로그'}</h2><span>{rows.length}건</span></div><table><thead><tr><th>대상</th><th>상태</th><th>시간</th></tr></thead><tbody>{rows.map((item, index) => <tr key={item.id || index}><td>{admin ? item.target_type : '움직임 감지'}</td><td>{admin ? item.action : item.capture_state}</td><td>{date(item.created_at || item.detected_at)}</td></tr>)}</tbody></table></section> }

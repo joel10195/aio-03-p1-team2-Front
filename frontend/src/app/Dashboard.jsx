@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createDashboardApi } from './dashboardApi.js'
-import Feedback from './Feedback.jsx'
-import Landing from './Landing.jsx'
+import Feedback from '../features/feedback/Feedback.jsx'
+import Landing from '../features/landing/Landing.jsx'
+import ProfilePanel from '../features/profile/ProfilePanel.jsx'
+import LivePanel from '../features/live/LivePanel.jsx'
+import StatusPanel from '../features/overview/StatusPanel.jsx'
+import EventPanel from '../features/events/EventPanel.jsx'
+import AccountPanel from '../features/accounts/AccountPanel.jsx'
 import './Dashboard.css'
 
-const date = (value) => value ? new Intl.DateTimeFormat('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : '-'
 
 export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onLogin, onUnauthorized }) {
   const api = useMemo(() => createDashboardApi(apiBaseUrl, accessToken), [apiBaseUrl, accessToken])
@@ -55,10 +59,3 @@ export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onL
     </div>
   </div></div>
 }
-
-function ProfilePanel({ api, profile, setProfile }) { const [name, setName] = useState(''); useEffect(() => setName(profile?.display_name || ''), [profile]); return <section className="dashboard-panel profile-panel"><h2>프로필 정보</h2><label>이메일<input value={profile?.email || ''} readOnly /></label><label>표시 이름<input value={name} onChange={(e) => setName(e.target.value)} /></label><button className="primary" onClick={() => api.updateProfile(name).then(setProfile)}>저장</button></section> }
-function LivePanel({ events, notifications }) { return <><div className="live-grid"><section className="dashboard-panel"><div className="panel-title"><h2>거실</h2><span>카메라 연결됨</span></div><div className="camera-scene"><b>● LIVE</b><span>거실 · 실시간 영상</span></div><div className="panel-foot">영상 실시간 전송 중 <span>소리 끔</span></div></section><section className="dashboard-panel"><div className="panel-title"><h2>최근 움직임</h2><span>{events.length}건</span></div><div className="event-list">{events.slice(0, 5).map((event) => <div className="event-row" key={event.id}><i /> <div><strong>움직임 감지</strong><small>{date(event.detected_at)}</small></div><em>{event.capture_state}</em></div>)}</div></section></div><section className="dashboard-panel notice-panel"><h2>최근 알림</h2>{notifications.slice(0, 3).map((notice) => <p key={notice.id}>{notice.message}<small>{date(notice.created_at)}</small></p>)}</section></> }
-function StatusPanel({ admin, events, users }) { return <><div className="metric-grid"><Metric label="카메라 상태" value="연결됨" /><Metric label="오늘 움직임" value={`${events.length}건`} /><Metric label="AI 분석 완료" value={Math.max(0, events.length - 1) + '건'} />{admin && <Metric label="관리 사용자" value={`${users.length}명`} />}</div><section className="dashboard-panel"><div className="panel-title"><h2>{admin ? '전체 운영 현황' : '오늘의 감지 현황'}</h2></div><p className="panel-copy">백엔드에서 제공하는 실제 이벤트와 계정 데이터를 기준으로 표시하고 있습니다.</p></section></> }
-function EventPanel({ events, logs, admin }) { const rows = admin ? logs : events; return <section className="dashboard-panel table-panel"><div className="panel-title"><h2>{admin ? '관리자 감사 로그' : '이벤트 로그'}</h2><span>{rows.length}건</span></div><table><thead><tr><th>대상</th><th>상태</th><th>시간</th></tr></thead><tbody>{rows.map((item, index) => <tr key={item.id || index}><td>{admin ? item.target_type : '움직임 감지'}</td><td>{admin ? item.action : item.capture_state}</td><td>{date(item.created_at || item.detected_at)}</td></tr>)}</tbody></table></section> }
-function AccountPanel({ users }) { return <section className="dashboard-panel table-panel"><div className="panel-title"><h2>계정 관리</h2><span>{users.length}명</span></div><table><thead><tr><th>이메일</th><th>권한</th><th>상태</th><th>가입일</th></tr></thead><tbody>{users.map((item) => <tr key={item.id}><td>{item.email || '-'}</td><td>{item.role}</td><td>{item.status}</td><td>{date(item.created_at)}</td></tr>)}</tbody></table></section> }
-function Metric({ label, value }) { return <div className="metric"><small>{label}</small><strong>{value}</strong></div> }

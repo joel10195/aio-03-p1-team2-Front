@@ -1,5 +1,5 @@
 import './Landing.css'
-import laptopHero from './assets/notecam-laptop-hero.png'
+import laptopHero from '../../assets/notecam-laptop-hero.png'
 
 export default function Landing({ onLogin }) {
   return (
