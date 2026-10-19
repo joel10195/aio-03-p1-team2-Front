@@ -43,22 +43,32 @@
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.dashboard-brand {
+.dashboard .dashboard-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: 24px;
   font-weight: 650;
 }
-.dashboard-brand span {
+.dashboard .dashboard-brand span {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 42px;
+  height: 42px;
   border-radius: 10px;
   background: #e5f2e9;
   color: var(--green);
-  font-size: 19px;
+  font-size: 28px;
+}
+.dashboard .dashboard-brand:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .dashboard-user {
   display: flex;
@@ -228,6 +238,22 @@
 @media (max-width: 720px) {
   .dashboard {
     padding: 12px;
+  }
+  .dashboard-top {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .dashboard .dashboard-brand {
+    gap: 6px;
+    font-size: 20px;
+  }
+  .dashboard .dashboard-brand span {
+    width: 34px;
+    height: 34px;
+    font-size: 22px;
+  }
+  .dashboard-user > span {
+    display: none;
   }
   .dashboard-layout {
     grid-template-columns: 1fr;

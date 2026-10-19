@@ -130,6 +130,11 @@ async function click(view, label) {
     findButton(view, label).props.onClick?.()
   })
 }
+async function clickHome(view) {
+  await act(async () => {
+    view.root.findByProps({ 'aria-label': '홈으로 이동' }).props.onClick?.()
+  })
+}
 async function change(view, props, value) {
   await act(async () => view.root.findByProps(props).props.onChange({ target: { value } }))
 }
@@ -260,6 +265,35 @@ assert.ok(screen(view).includes('로그인이 만료되었습니다'))
 assert.ok(view.root.findByProps({ id: 'login-email' }))
 await unmount(view)
 console.log('PASS registration validation/confirmation and protected API expiry')
+
+mockApi()
+view = await mount()
+await click(view, '로그인')
+await click(view, '회원가입')
+await change(view, { id: 'login-password' }, 'private-password')
+assert.equal(view.root.findAllByProps({ className: 'login-home' }).length, 0)
+await act(async () => view.root.findByProps({ className: 'login-brand' }).props.onClick())
+assert.ok(screen(view).includes('내 카메라 확인하기'))
+await click(view, '로그인')
+assert.equal(view.root.findByProps({ id: 'login-password' }).props.value, '')
+assert.ok(screen(view).includes('계정으로 로그인하고'))
+await unmount(view)
+
+view = await login()
+await click(view, '고객 피드백')
+const loginCount = calls.filter((call) => call.path === '/api/auth/login').length
+await clickHome(view)
+assert.ok(screen(view).includes('서비스 화면으로 돌아가기'))
+assert.ok(findButton(view, '로그아웃'))
+await act(async () => view.root.findByProps({ className: 'landing-cta' }).props.onClick())
+assert.ok(screen(view).includes('실시간 영상은 준비 중입니다'))
+assert.equal(calls.filter((call) => call.path === '/api/auth/login').length, loginCount)
+await clickHome(view)
+await click(view, '로그아웃')
+assert.ok(findButton(view, '로그인'))
+assert.ok(screen(view).includes('내 카메라 확인하기'))
+await unmount(view)
+console.log('PASS NoteCam home button, authenticated home round trip and landing logout')
 
 view = await login()
 let pendingSignal
