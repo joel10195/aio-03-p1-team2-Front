@@ -1,0 +1,528 @@
+:root {
+  color-scheme: light dark;
+  font-family:
+    system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.notecam-feedback {
+  --bg: light-dark(#f4f7f5, #111714);
+  --surface: light-dark(#ffffff, #1a211e);
+  --subtle: light-dark(#edf2ee, #222b27);
+  --text: light-dark(#1d2923, #edf4ef);
+  --muted: light-dark(#68766e, #a3b0a8);
+  --line: light-dark(#dce5df, #34413a);
+  --green: light-dark(#2f7655, #80c5a1);
+  --green-soft: light-dark(#e5f2e9, #203b2d);
+  --red: light-dark(#c44c43, #f4a39b);
+
+  min-height: 100vh;
+  padding: 22px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.notecam-feedback * {
+  box-sizing: border-box;
+}
+
+.notecam-feedback button,
+.notecam-feedback input,
+.notecam-feedback textarea,
+.notecam-feedback select {
+  font: inherit;
+  color: inherit;
+}
+
+.notecam-feedback button {
+  cursor: pointer;
+}
+
+.notecam-feedback button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.notecam-feedback button:focus-visible,
+.notecam-feedback input:focus-visible,
+.notecam-feedback textarea:focus-visible,
+.notecam-feedback select:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+.notecam-feedback .app {
+  max-width: 1200px;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+.notecam-feedback .top {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.notecam-feedback .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.notecam-feedback .brand-mark {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 19px;
+}
+
+.notecam-feedback .top-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notecam-feedback .layout {
+  min-height: 500px;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+}
+
+.notecam-feedback .sidebar {
+  padding: 18px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.notecam-feedback .side-label {
+  margin: 2px 9px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.notecam-feedback .feedback-nav {
+  display: grid;
+  gap: 5px;
+}
+
+.notecam-feedback .feedback-nav button {
+  text-align: left;
+  padding: 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.notecam-feedback
+  .feedback-nav
+  button[aria-current='page'] {
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 650;
+}
+
+.notecam-feedback .side-bottom {
+  margin-top: 25px;
+  padding: 12px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.notecam-feedback .main {
+  min-width: 0;
+  padding: 22px;
+}
+
+.notecam-feedback h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 650;
+}
+
+.notecam-feedback h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.notecam-feedback p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.notecam-feedback .heading {
+  margin-bottom: 18px;
+}
+
+.notecam-feedback .feedback-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.notecam-feedback .muted {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.notecam-feedback .button {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.notecam-feedback .button.primary {
+  border-color: transparent;
+  background: #2f7655;
+  color: white;
+}
+
+.notecam-feedback .button.small {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.notecam-feedback .button.delete {
+  color: var(--red);
+}
+
+.notecam-feedback .panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.notecam-feedback .panel-head {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notecam-feedback .form-panel {
+  margin-bottom: 12px;
+}
+
+.notecam-feedback .feedback-form {
+  padding: 14px;
+}
+
+.notecam-feedback .feedback-form fieldset {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.notecam-feedback .feedback-form label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.notecam-feedback .feedback-form input,
+.notecam-feedback .feedback-form textarea,
+.notecam-feedback .feedback-form select {
+  width: 100%;
+  padding: 9px 10px;
+  margin-bottom: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+}
+
+.notecam-feedback .feedback-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.notecam-feedback .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.notecam-feedback .feedback-list {
+  padding: 0 14px;
+}
+
+.notecam-feedback .feedback-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.notecam-feedback .feedback-item:last-child {
+  border-bottom: 0;
+}
+
+.notecam-feedback .feedback-detail {
+  min-width: 0;
+}
+
+.notecam-feedback .feedback-title {
+  overflow-wrap: anywhere;
+}
+
+.notecam-feedback .feedback-meta {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.notecam-feedback .feedback-copy {
+  margin-top: 9px;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notecam-feedback .status-tag {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.notecam-feedback .status-tag.resolved {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.notecam-feedback .status-tag.in_progress {
+  background: light-dark(#fff3d8, #46351d);
+  color: light-dark(#a56d19, #f0ca83);
+}
+
+.notecam-feedback .feedback-message {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.notecam-feedback .feedback-message:empty {
+  display: none;
+}
+
+.notecam-feedback .feedback-message:not(:empty) {
+  margin-bottom: 12px;
+}
+
+.notecam-feedback .form-error {
+  color: var(--red);
+  font-size: 12px;
+}
+
+.notecam-feedback .alert-box {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.notecam-feedback .empty {
+  padding: 38px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.notecam-feedback .empty .button {
+  margin-top: 12px;
+}
+
+.notecam-feedback .feedback-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+
+.notecam-feedback .feedback-filters label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.notecam-feedback .feedback-filters select {
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.notecam-feedback .refresh-button {
+  margin-left: auto;
+}
+
+.notecam-feedback .pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 12px;
+}
+
+.notecam-feedback .user-list { overflow-x: auto; }
+.notecam-feedback .user-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+.notecam-feedback .user-table th,
+.notecam-feedback .user-table td { padding: 13px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; font-size: 12px; }
+.notecam-feedback .user-table th { color: var(--muted); font-size: 11px; font-weight: 600; background: var(--subtle); }
+.notecam-feedback .user-table tr:last-child td { border-bottom: 0; }
+.notecam-feedback .user-table small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+.notecam-feedback .user-table select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+
+.notecam-feedback .admin-reply {
+  padding: 12px;
+  margin-top: 14px;
+  border-radius: 8px;
+  background: var(--green-soft);
+  font-size: 12px;
+}
+
+.notecam-feedback .admin-reply p,
+.notecam-feedback .processing-copy p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notecam-feedback .processing-copy {
+  padding: 12px;
+  margin-bottom: 7px;
+  border-radius: 7px;
+  background: var(--subtle);
+  overflow-wrap: anywhere;
+}
+
+.notecam-feedback.login-page {
+  display: grid;
+  place-items: center;
+}
+
+.notecam-feedback .profile-bar {
+  max-width: 1200px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.notecam-feedback .login-panel {
+  width: min(420px, 100%);
+  padding: 28px;
+}
+
+.notecam-feedback .login-panel h1 {
+  margin-top: 24px;
+}
+
+.notecam-feedback .login-panel .feedback-form {
+  padding: 20px 0 0;
+}
+
+.notecam-feedback .login-panel .button {
+  margin-top: 7px;
+}
+
+@media (max-width: 720px) {
+  .notecam-feedback {
+    padding: 12px;
+  }
+
+  .notecam-feedback .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .notecam-feedback .sidebar {
+    padding: 9px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .notecam-feedback .side-label,
+  .notecam-feedback .side-bottom {
+    display: none;
+  }
+
+  .notecam-feedback .main {
+    padding: 14px;
+  }
+
+  .notecam-feedback .top {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .notecam-feedback .brand {
+    font-size: 14px;
+    gap: 6px;
+  }
+
+  .notecam-feedback .top-right {
+    gap: 8px;
+  }
+
+  .notecam-feedback .top-right > span:first-child {
+    display: none;
+  }
+
+  .notecam-feedback .feedback-item {
+    grid-template-columns: 1fr;
+  }
+
+  .notecam-feedback .feedback-item > .actions {
+    justify-self: end;
+  }
+
+  .notecam-feedback .feedback-filters label {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+}
