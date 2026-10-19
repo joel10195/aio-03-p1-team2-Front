@@ -14,7 +14,7 @@ const modules = new Map()
 
 async function component(path) {
   if (modules.has(path)) return modules.get(path)
-  const output = await build({ entryPoints: [path], bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', loader: { '.jpg': 'dataurl' }, external: ['react', 'react/*'] })
+  const output = await build({ entryPoints: [path], bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', loader: { '.jpg': 'dataurl', '.png': 'dataurl', '.css': 'empty' }, define: { 'import.meta.env.VITE_API_BASE_URL': '"http://127.0.0.1:8000"' }, external: ['react', 'react/*'] })
   const module = { exports: {} }
   new Function('require', 'module', 'exports', output.outputFiles[0].text)(require, module, module.exports)
   modules.set(path, module.exports.default)
@@ -54,4 +54,14 @@ await check('src/features/feedback/FeedbackPage.jsx', { admin: false }, ['작성
 await check('src/features/feedback/FeedbackPage.jsx', { admin: true }, ['등록된 피드백이 없어요'])
 await check('src/features/events/EventsPage.jsx', { admin: false }, ['표시할 이벤트가 없어요'])
 await check('src/features/accounts/AccountsPage.jsx', {}, ['등록된 계정이 없어요'])
-console.log('All render checks passed. Browser interaction and layout checks are separate.')
+// Also cover the components reached by main.jsx; preview-only checks are insufficient.
+location.hash = ''
+await check('src/features/auth/AuthApp.jsx', {}, ['로그인', '우리집 노트캠'])
+await check('src/app/Dashboard.jsx', { accessToken: 'render-test', user: { role: 'user' }, apiBaseUrl: 'http://127.0.0.1:8000' }, ['일반 사용자 메뉴', '아직 연결된 영상이 없어요.', '최근 이벤트'])
+const userProfileHtml = await check('src/features/profile/UserProfilePanel.jsx', { resource: { data: { id: 'render-user', email: 'member@example.com', display_name: '사용자' }, loading: false, error: '' } }, ['member@example.com', '표시 이름'])
+assert.match(userProfileHtml, /maxlength="40"/i)
+assert.match(userProfileHtml, /readonly/i)
+await check('src/features/profile/UserProfilePanel.jsx', { resource: { data: null, loading: true, error: '' } }, ['프로필을 불러오고 있어요'])
+await check('src/features/profile/UserProfilePanel.jsx', { resource: { data: null, loading: false, error: '프로필 조회 오류' } }, ['프로필 조회 오류', '다시 시도'])
+await import('./check-user-api.mjs')
+console.log('All render and API contract checks passed. Run check:user:browser for browser interactions and layout.')

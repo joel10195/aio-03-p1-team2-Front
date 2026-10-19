@@ -7,10 +7,16 @@ import LivePanel from '../features/live/LivePanel.jsx'
 import StatusPanel from '../features/overview/StatusPanel.jsx'
 import EventPanel from '../features/events/EventPanel.jsx'
 import AccountPanel from '../features/accounts/AccountPanel.jsx'
+import UserDashboard from './UserDashboard.jsx'
 import './Dashboard.css'
 
 
-export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onLogin, onUnauthorized }) {
+export default function Dashboard(props) {
+  if (props.accessToken && props.user.role === 'user') return <UserDashboard {...props} />
+  return <ExistingDashboard {...props} />
+}
+
+function ExistingDashboard({ accessToken, user, apiBaseUrl, onLogout, onLogin, onUnauthorized }) {
   const api = useMemo(() => createDashboardApi(apiBaseUrl, accessToken), [apiBaseUrl, accessToken])
   const [page, setPage] = useState(user.role === 'admin' ? 'admin-overview' : 'live')
   const [profile, setProfile] = useState(null)

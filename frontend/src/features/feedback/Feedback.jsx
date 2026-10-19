@@ -109,6 +109,7 @@ export default function Feedback({
   apiBaseUrl = 'http://127.0.0.1:8000',
   onUnauthorized,
   onLogout,
+  navigation,
 }) {
   const api = useMemo(
     () => createFeedbackApi(apiBaseUrl, accessToken),
@@ -351,7 +352,7 @@ const [adminView, setAdminView] = useState(
   }
 
   return (
-    <div className="notecam-feedback">
+    <div className={`notecam-feedback${!isAdmin && navigation ? ' user-feedback' : ''}`}>
       <div className="app">
         <header className="top">
           <div className="brand">
@@ -385,8 +386,11 @@ const [adminView, setAdminView] = useState(
 
             <nav
               className="feedback-nav"
-              aria-label="피드백 메뉴"
+              aria-label={!isAdmin && navigation ? '일반 사용자 메뉴' : '피드백 메뉴'}
             >
+              {!isAdmin && navigation ? navigation.items.map(([id, label]) => (
+                <button type="button" key={id} disabled={busy} aria-current={id === 'feedback' ? 'page' : undefined} onClick={() => navigation.onNavigate(id)}>{label}</button>
+              )) : (
               <button
                 type="button"
                 disabled={busy}
@@ -397,6 +401,7 @@ const [adminView, setAdminView] = useState(
               >
                 고객 피드백
               </button>
+              )}
 
               {isAdmin && (
                 <button

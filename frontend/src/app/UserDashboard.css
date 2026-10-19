@@ -1,0 +1,54 @@
+.user-dashboard { color-scheme: light; }
+.user-dashboard button:disabled { cursor: default; opacity: .55; }
+.user-dashboard button:focus-visible, .user-dashboard input:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.user-dashboard .dashboard-side, .user-dashboard .dashboard-heading > div { min-width: 0; }
+.user-dashboard .dashboard-user { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.user-dashboard .dashboard-user > span { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-dashboard .profile-panel { width: 100%; max-width: 640px; padding: 24px; }
+.user-dashboard .profile-panel h2 { font-size: 16px; }
+.user-dashboard .profile-panel fieldset { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.user-dashboard .profile-panel label { margin: 18px 0 6px; font-size: 13px; }
+.user-dashboard .profile-panel input { margin: 0; height: 44px; font-size: 14px; }
+.user-dashboard .profile-panel input[readonly] { color: var(--muted); }
+.user-dashboard .user-description { color: var(--muted); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.user-dashboard .user-actions { display: flex; gap: 9px; margin-top: 22px; }
+.user-dashboard .user-error { color: #a93027; overflow-wrap: anywhere; }
+.user-dashboard .user-success { color: var(--green); }
+.user-dashboard .user-error:empty, .user-dashboard .user-success:empty { margin: 0; }
+.user-dashboard .user-empty { padding: 22px 16px; color: var(--muted); line-height: 1.7; }
+.user-dashboard .user-camera-empty { padding: 38px 24px; background: #edf3ee; }
+.user-dashboard .user-camera-empty h2 { margin: 12px 0; font-size: 23px; }
+.user-dashboard .user-camera-empty p { margin-bottom: 0; color: var(--muted); line-height: 1.8; }
+.user-dashboard .user-eyebrow { color: var(--green); font-size: 12px; font-weight: 600; }
+.user-dashboard .user-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.user-dashboard .panel-title { gap: 12px; flex-wrap: wrap; }
+.user-dashboard .panel-title button { font-size: 12px; }
+.user-dashboard .user-records { list-style: none; margin: 0; padding: 0 16px; }
+.user-dashboard .user-records li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.user-dashboard .user-records li:last-child { border-bottom: 0; }
+.user-dashboard .user-records li > div { min-width: 0; overflow-wrap: anywhere; }
+.user-dashboard .user-records li > span { flex-shrink: 0; color: var(--muted); }
+.user-dashboard .user-records time { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+.user-dashboard .user-notices p { margin: 0; white-space: pre-wrap; }
+.user-dashboard .user-status-panel { padding: 24px; }
+.user-dashboard .user-metrics { display: flex; flex-wrap: wrap; gap: 40px; margin: 24px 0; }
+.user-dashboard .user-metrics span { display: block; color: var(--muted); font-size: 12px; }
+.user-dashboard .user-metrics strong { display: block; margin-top: 8px; font-size: 23px; }
+
+/* These selectors apply only to the regular-user feedback navigation. */
+.notecam-feedback.user-feedback .sidebar, .notecam-feedback.user-feedback .main { min-width: 0; }
+.notecam-feedback.user-feedback .feedback-nav button { white-space: nowrap; }
+@media (max-width: 720px) {
+  .user-dashboard .dashboard-layout, .notecam-feedback.user-feedback .layout { grid-template-columns: minmax(0, 1fr); }
+  .user-dashboard .dashboard-top { height: auto; min-height: 60px; flex-wrap: wrap; gap: 12px; padding: 14px; }
+  .user-dashboard .dashboard-brand { font-size: 14px; }
+  .user-dashboard .dashboard-user { width: 100%; justify-content: flex-start; }
+  .user-dashboard .dashboard-side nav { max-width: 100%; }
+  .user-dashboard .dashboard-side nav button { flex: 0 0 auto; }
+  .user-dashboard .profile-panel { padding: 20px 16px; }
+  .user-dashboard .user-summary-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .user-dashboard .user-camera-empty { padding: 28px 20px; }
+  .user-dashboard .user-camera-empty h2 { font-size: 20px; }
+  .notecam-feedback.user-feedback .feedback-nav { display: flex; max-width: 100%; overflow-x: auto; gap: 4px; }
+  .notecam-feedback.user-feedback .feedback-nav button { flex: 0 0 auto; }
+}

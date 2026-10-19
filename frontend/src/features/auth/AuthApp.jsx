@@ -1,12 +1,13 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Dashboard from '../../app/Dashboard.jsx'
+import { clearUserSession, readUserSession, saveUserSession } from './userSession.js'
 import './Login.css'
 
 const API_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 ).replace(/\/+$/, '')
 
-async function request(path, { token, body } = {}) {
+async function request(path, { token, body, signal } = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -14,7 +15,7 @@ async function request(path, { token, body } = {}) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(20000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
   })
 
   const data = await response.json().catch(() => null)
@@ -26,12 +27,14 @@ async function request(path, { token, body } = {}) {
         ? detail
         : detail?.message || data?.message
 
-    throw new Error(
+    const error = new Error(
       message ||
         (response.status === 401
           ? '이메일 또는 비밀번호를 확인해 주세요.'
           : '로그인 요청을 처리하지 못했습니다.'),
     )
+    error.status = response.status
+    throw error
   }
 
   return data
@@ -47,8 +50,14 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [expiresAt, setExpiresAt] = useState(null)
+  const [restoring, setRestoring] = useState(() => !!readUserSession(API_URL))
+  const [restoreError, setRestoreError] = useState('')
+  const [restoreRevision, setRestoreRevision] = useState(0)
 
   const logout = useCallback(() => {
+    clearUserSession(API_URL)
+    setExpiresAt(null)
     setSession(null)
     setShowLogin(false)
     setPassword('')
@@ -57,10 +66,58 @@ function App() {
   }, [])
 
   const handleUnauthorized = useCallback(() => {
+    clearUserSession(API_URL)
+    setExpiresAt(null)
     setSession(null)
+    setShowLogin(true)
     setPassword('')
     setError('로그인이 만료되었습니다. 다시 로그인해 주세요.')
   }, [])
+
+  useEffect(() => {
+    const saved = readUserSession(API_URL)
+    if (!saved) { setRestoring(false); return }
+    const controller = new AbortController()
+    setRestoring(true)
+    setRestoreError('')
+    request('/api/auth/me', { token: saved.accessToken, signal: controller.signal })
+      .then(user => {
+        if (controller.signal.aborted) return
+        // Only the server decides the role. Administrator sessions keep their existing flow.
+        if (!user?.id || user.role !== 'user') {
+          clearUserSession(API_URL)
+          setShowLogin(true)
+          setError('계정 권한을 다시 확인해야 합니다. 다시 로그인해 주세요.')
+          return
+        }
+        if (saved.expiresAt <= Date.now()) { handleUnauthorized(); return }
+        setSession({ accessToken: saved.accessToken, user })
+        setExpiresAt(saved.expiresAt)
+        setShowLogin(true)
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return
+        if (error.status === 401 || error.status === 403) {
+          handleUnauthorized()
+        } else {
+          setRestoreError('로그인 상태를 확인하지 못했어요. 서버 연결 상태를 확인하고 다시 시도해 주세요.')
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setRestoring(false) })
+    return () => controller.abort()
+  }, [restoreRevision, handleUnauthorized])
+
+  useEffect(() => {
+    if (session?.user.role !== 'user' || !expiresAt) return
+    let timer
+    const check = () => {
+      const remaining = expiresAt - Date.now()
+      if (remaining <= 0) handleUnauthorized()
+      else timer = setTimeout(check, Math.min(remaining, 2147483647))
+    }
+    check()
+    return () => clearTimeout(timer)
+  }, [session, expiresAt, handleUnauthorized])
 
   function switchMode(nextMode) {
     setMode(nextMode)
@@ -100,6 +157,8 @@ function App() {
       }
 
       setPassword('')
+      if (user.role === 'user') setExpiresAt(saveUserSession(API_URL, tokens))
+      else { clearUserSession(API_URL); setExpiresAt(null) }
       setSession({
         accessToken: tokens.access_token,
         user,
@@ -150,6 +209,15 @@ function App() {
       setBusy(false)
     }
   }
+
+  if (restoring || restoreError) return <main className="login-page"><section className="login-card">
+    <div className="login-brand">NoteCam</div><h1>로그인 확인</h1>
+    {restoring ? <p role="status">로그인 상태를 확인하고 있어요…</p> : <>
+      <p className="login-error" role="alert">{restoreError}</p>
+      <button type="button" onClick={() => setRestoreRevision(value => value + 1)}>다시 시도</button>
+      <button type="button" className="login-switch" onClick={() => { clearUserSession(API_URL); setRestoreError(''); setShowLogin(true) }}>다시 로그인</button>
+    </>}
+  </section></main>
 
   if (session || !showLogin) {
     return (

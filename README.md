@@ -15,7 +15,7 @@ npm run dev
 ```powershell
 npm run build    # 프로덕션 빌드 → frontend/dist
 npm run preview  # 빌드 결과 미리보기
-npm run check    # 기존 예시 데이터 화면 렌더링 검사
+npm run check    # 기존 미리보기 + 실제 사용자 화면 렌더링·API 계약 검사
 ```
 
 ## 기능별 구조
@@ -94,6 +94,20 @@ frontend/
 인증 화면과 로그인 요청은 `features/auth`에, 기능별 컴포넌트와 스타일·API는 해당 기능 폴더에 둡니다. 여러 기능에서 사용하는 UI와 유틸리티는 `shared`에 둡니다. 여러 기능을 조합하는 대시보드와 API 묶음은 `app`에서 관리합니다.
 
 이번 정리는 파일 이동, 기존 패널 분리, import 경로 변경을 위한 작업입니다. API 요청, 권한 처리, 화면 동작은 기존 구현을 유지합니다. vision·Gemini·카메라 연동 기능은 이번 작업에서 추가하지 않았습니다.
+
+## 일반 사용자 프로필 및 화면 보완
+
+`main.jsx`는 수정하지 않습니다. `Dashboard.jsx`에서 서버가 확인한 `role === 'user'`를 `app/UserDashboard.jsx`로 연결합니다. 관리자와 방문자는 기존 화면을 사용하며 기존 관리자 패널·대시보드 API·스타일은 유지합니다.
+
+- `app/userDashboardApi.js`, `app/useUserResource.js`: 기존 API를 사용하는 사용자 전용 클라이언트와 독립 조회·취소·재시도 처리. 프로필·이벤트·알림 중 하나가 실패해도 나머지는 표시됩니다.
+- `features/profile/UserProfilePanel.jsx`: 이메일 읽기 전용, 표시 이름 1~40자 검증, PATCH 저장, 실패·성공 안내, 저장 중 중복 요청 및 메뉴 이동 방지. 401이면 기존 로그인 화면으로 이동합니다.
+- `app/UserDashboard.css`: 일반 사용자 범위에서만 모바일 너비를 수정합니다. 피드백에서도 일반 사용자 메뉴를 유지하고 해시 이동·뒤로가기를 지원합니다.
+- 영상이 연결되지 않은 상태에는 안내를 표시합니다. 조회된 최대 20건을 전체 통계나 AI 분석 완료 건수로 표시하지 않습니다.
+- `features/auth/userSession.js`: 일반 사용자 access token과 만료 시각만 `sessionStorage`에 저장합니다. 같은 탭의 새로고침에서는 `/api/auth/me`로 권한을 다시 확인합니다. 비밀번호·refresh token·관리자 세션은 저장하지 않으며, 로그아웃·401·만료 시 삭제합니다. 브라우저가 저장을 차단하면 메모리 로그인만 가능합니다. 토큰 갱신 API는 추가하지 않습니다.
+
+사용 API는 기존 `GET /api/auth/me`, `GET /api/users/me`, `PATCH /api/users/me` (`display_name`만 전송), `GET /api/motion/events?limit=20`, `GET /api/notifications?limit=20&offset=0`입니다. 피드백은 기존 구현과 API를 사용합니다. 백엔드·DB·테이블·API 경로는 변경하지 않습니다.
+
+브라우저 회귀 검증은 `npm run check:user:browser`입니다. 개발 검증용 Playwright와 Microsoft Edge가 필요합니다. Playwright가 별도 도구 환경에 설치되어 있다면 `PLAYWRIGHT_MODULE`에 해당 `index.mjs`의 절대 경로를 지정할 수 있습니다. 이 검사는 실행 중인 서비스를 사용하지 않고 별도 로컬 Vite 서버와 테스트 API 응답으로 동작합니다. 실제 계정·DB에 요청을 보내지 않습니다.
 
 ## 기존 미리보기와 예제
 
