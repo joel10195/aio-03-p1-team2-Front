@@ -1,0 +1,50 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+  background: light-dark(#fff, #111714);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+body { margin: 0; }
+#notecam-preview { max-width: 1440px; margin: 0 auto; padding: 24px; }
+#notecam-preview .layout { min-height: 620px; }
+#notecam-preview button:focus-visible,
+#notecam-preview input:focus-visible,
+#notecam-preview select:focus-visible,
+#notecam-preview textarea:focus-visible {
+  outline: 2px solid var(--p-green);
+  outline-offset: 3px;
+}
+#notecam-preview button:disabled { cursor: not-allowed; opacity: .5; }
+#notecam-preview button:not(:disabled):hover { filter: brightness(.96); }
+#notecam-preview .feedback-panel { margin-top: 12px; }
+#notecam-preview .feedback-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+#notecam-preview .feedback-title { overflow-wrap: anywhere; }
+#notecam-preview .feedback-content-cell { min-width: 180px; max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
+#notecam-preview .save-message:empty { display: none; }
+#notecam-preview .save-message { margin: 10px 0; color: var(--p-green); font-size: 12px; }
+#notecam-preview .empty-state { padding: 24px; text-align: center; color: var(--p-muted); }
+#notecam-preview .security-note { margin: 12px 0; font-size: 12px; }
+#notecam-preview .security-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#notecam-preview .scene-preview-label { position: absolute; right: 14px; bottom: 14px; padding: 4px 8px; border-radius: 6px; background: #171d1acc; color: white; font-size: 10px; }
+#notecam-preview .scene-entrance .window-shape { left: 36%; top: 12%; width: 30%; height: 80%; background: #796654; border-color: #d3cbbb; }
+#notecam-preview .scene-entrance .curtain,
+#notecam-preview .scene-entrance .sofa,
+#notecam-preview .scene-entrance .table-shape { display: none; }
+#notecam-preview .notification-photo img { display: block; width: 100%; height: auto; }
+#notecam-preview .notification-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+#notecam-preview .feedback-form textarea { min-height: 120px; resize: vertical; }
+@media (max-width: 720px) {
+  #notecam-preview { padding: 12px; }
+  #notecam-preview .layout { min-height: 560px; }
+  #notecam-preview .heading { flex-wrap: wrap; }
+  #notecam-preview .top-right { gap: 8px; }
+  #notecam-preview .feedback-item { grid-template-columns: minmax(0, 1fr); }
+  #notecam-preview .feedback-item .admin-actions { justify-content: flex-start; }
+}
+@media (max-width: 380px) {
+  #notecam-preview { padding: 8px; }
+  #notecam-preview .brand { font-size: 14px; gap: 6px; }
+  #notecam-preview .top-right > span:first-child { display: none; }
+}

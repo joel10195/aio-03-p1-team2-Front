@@ -1,0 +1,136 @@
+#notecam-preview {
+      --p-bg: light-dark(#f4f7f5, #111714);
+      --p-surface: light-dark(#fff, #1a211e);
+      --p-subtle: light-dark(#edf2ee, #222b27);
+      --p-text: light-dark(#1d2923, #edf4ef);
+      --p-muted: light-dark(#68766e, #a3b0a8);
+      --p-line: light-dark(#dce5df, #34413a);
+      --p-green: #2f7655;
+      --p-green-soft: light-dark(#e5f2e9, #203b2d);
+      --p-amber: #a56d19;
+      --p-amber-soft: light-dark(#fff3d8, #46351d);
+      --p-red: #c44c43;
+      --p-red-soft: light-dark(#fbe8e6, #482723);
+      color: var(--p-text);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #notecam-preview * { box-sizing: border-box; }
+    #notecam-preview [hidden] { display: none !important; }
+    #notecam-preview button, #notecam-preview input { font: inherit; color: inherit; }
+    #notecam-preview button { cursor: pointer; }
+    #notecam-preview .preview-switch { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--p-muted); font-size: 12px; }
+    #notecam-preview .preview-switch button { border: 1px solid var(--p-line); background: var(--p-surface); border-radius: 8px; padding: 6px 9px; }
+    #notecam-preview .preview-switch button[aria-pressed="true"] { background: var(--p-green-soft); color: var(--p-green); border-color: transparent; font-weight: 600; }
+    #notecam-preview .app { background: var(--p-bg); border: 1px solid var(--p-line); border-radius: 15px; overflow: hidden; }
+    #notecam-preview .top { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 20px; background: var(--p-surface); border-bottom: 1px solid var(--p-line); }
+    #notecam-preview .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; }
+    #notecam-preview .brand-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--p-green-soft); color: var(--p-green); font-size: 19px; }
+    #notecam-preview .top-right { display: flex; align-items: center; gap: 12px; color: var(--p-muted); font-size: 12px; }
+    #notecam-preview .avatar { width: 28px; height: 28px; display: grid; place-items: center; background: var(--p-subtle); border-radius: 50%; color: var(--p-text); font-weight: 600; }
+    #notecam-preview .layout { min-height: 500px; display: grid; grid-template-columns: 205px minmax(0,1fr); }
+    #notecam-preview .sidebar { padding: 18px 12px; background: var(--p-surface); border-right: 1px solid var(--p-line); }
+    #notecam-preview .side-label { margin: 2px 9px 10px; color: var(--p-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+    #notecam-preview .side-nav { display: grid; gap: 4px; }
+    #notecam-preview .side-nav button { width: 100%; border: 0; border-radius: 8px; padding: 10px 11px; background: transparent; color: var(--p-muted); text-align: left; }
+    #notecam-preview .side-nav button[aria-current="page"] { background: var(--p-green-soft); color: var(--p-green); font-weight: 600; }
+    #notecam-preview .side-bottom { margin-top: 25px; padding: 12px 10px; border-top: 1px solid var(--p-line); color: var(--p-muted); font-size: 11px; }
+    #notecam-preview .main { min-width: 0; padding: 22px; }
+    #notecam-preview .heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 18px; }
+    #notecam-preview h1 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 650; }
+    #notecam-preview h2 { margin: 0; font-size: 14px; font-weight: 620; }
+    #notecam-preview p { margin: 4px 0 0; color: var(--p-muted); }
+    #notecam-preview .status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 999px; background: var(--p-green-soft); color: var(--p-green); white-space: nowrap; font-size: 11px; font-weight: 600; }
+    #notecam-preview .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    #notecam-preview .grid-live { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(235px,.9fr); gap: 14px; }
+    #notecam-preview .panel { min-width: 0; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 11px; overflow: hidden; }
+    #notecam-preview .panel-head { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--p-line); }
+    #notecam-preview .muted { color: var(--p-muted); font-size: 11px; }
+    #notecam-preview .scene { position: relative; min-height: 290px; overflow: hidden; background: linear-gradient(180deg,#aebeb5 0%,#d4d8cb 53%,#907e68 54%,#736450 100%); }
+    #notecam-preview .window-shape { position: absolute; top: 12%; left: 9%; width: 25%; height: 43%; background: #dae7e1; border: 8px solid #f1eee4; }
+    #notecam-preview .curtain { position: absolute; top: 9%; left: 6%; width: 8%; height: 50%; background: #718a7b; opacity: .75; transform: skewY(5deg); }
+    #notecam-preview .sofa { position: absolute; right: 12%; bottom: 14%; width: 40%; height: 27%; background: #927766; border-radius: 24px 24px 10px 10px; box-shadow: inset 0 -12px #7f695a; }
+    #notecam-preview .table-shape { position: absolute; left: 38%; bottom: 10%; width: 20%; height: 7%; background: #674f3b; border-radius: 50%; }
+    #notecam-preview .scene-top { position: absolute; inset: 12px 14px auto; display: flex; justify-content: space-between; color: white; text-shadow: 0 1px 4px #000; font-size: 11px; }
+    #notecam-preview .live-pill { display: inline-flex; align-items: center; gap: 6px; background: #171d1acc; border-radius: 6px; padding: 5px 7px; }
+    #notecam-preview .live-pill .dot { background: #ef5b51; }
+    #notecam-preview .stream-foot { display: flex; justify-content: space-between; gap: 10px; padding: 10px 13px; color: var(--p-muted); font-size: 11px; }
+    #notecam-preview .event-list { padding: 3px 13px 8px; }
+    #notecam-preview .event { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 9px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--p-line); }
+    #notecam-preview .event:last-child { border-bottom: 0; }
+    #notecam-preview .thumb { width: 38px; height: 38px; border-radius: 7px; background: linear-gradient(145deg,#c7d2c9 0 45%,#8d7a69 46%); }
+    #notecam-preview .event-title { font-size: 12px; font-weight: 550; }
+    #notecam-preview .event-time { margin-top: 2px; color: var(--p-muted); font-size: 10px; }
+    #notecam-preview .tag { display: inline-block; padding: 4px 7px; border-radius: 999px; background: var(--p-amber-soft); color: var(--p-amber); white-space: nowrap; font-size: 10px; }
+    #notecam-preview .tag.ok { background: var(--p-green-soft); color: var(--p-green); }
+    #notecam-preview .tag.alert { background: var(--p-red-soft); color: var(--p-red); }
+    #notecam-preview .metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; margin-bottom: 14px; }
+    #notecam-preview .metric { background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 10px; padding: 13px 14px; }
+    #notecam-preview .metric-label { color: var(--p-muted); font-size: 11px; }
+    #notecam-preview .metric-value { margin-top: 6px; font-size: 21px; font-weight: 650; }
+    #notecam-preview .admin-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    #notecam-preview .chart-grid { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,.85fr); gap: 12px; margin-bottom: 14px; }
+    #notecam-preview .chart-body { padding: 13px 14px 10px; }
+    #notecam-preview .chart-body svg { display: block; width: 100%; height: 128px; margin-top: 9px; }
+    #notecam-preview .chart-body text { fill: var(--p-muted); font: 10px system-ui, sans-serif; }
+    #notecam-preview .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--p-muted); font-size: 10px; }
+    #notecam-preview .chart-key { display: inline-flex; align-items: center; gap: 5px; }
+    #notecam-preview .chart-key i { width: 8px; height: 8px; border-radius: 50%; background: var(--p-green); }
+    #notecam-preview .chart-key i.orange { background: var(--p-amber); }
+    #notecam-preview .table-wrap { overflow-x: auto; }
+    #notecam-preview table { width: 100%; border-collapse: collapse; text-align: left; font-size: 11px; }
+    #notecam-preview th, #notecam-preview td { padding: 11px 12px; border-bottom: 1px solid var(--p-line); white-space: nowrap; }
+    #notecam-preview th { color: var(--p-muted); font-weight: 500; }
+    #notecam-preview tbody tr:last-child td { border-bottom: 0; }
+    #notecam-preview .profile-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(230px,.8fr); gap: 14px; }
+    #notecam-preview .profile-body { padding: 16px; }
+    #notecam-preview .field { margin-bottom: 14px; }
+    #notecam-preview .field label { display: block; margin-bottom: 5px; font-size: 11px; color: var(--p-muted); }
+    #notecam-preview .field input { width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--p-line); border-radius: 7px; background: var(--p-bg); }
+    #notecam-preview .camera-select { border: 1px solid var(--p-line); border-radius: 7px; background: var(--p-surface); padding: 6px 8px; font-size: 11px; }
+    #notecam-preview .button { border: 1px solid var(--p-line); border-radius: 7px; background: var(--p-surface); padding: 8px 11px; font-size: 11px; }
+    #notecam-preview .button.primary { border-color: transparent; background: var(--p-green); color: white; }
+    #notecam-preview .admin-note { padding: 10px 12px; margin-bottom: 11px; border-radius: 8px; background: var(--p-amber-soft); color: var(--p-amber); font-size: 11px; }
+    #notecam-preview .admin-actions { display: flex; justify-content: flex-end; gap: 5px; }
+    #notecam-preview .admin-actions button { border: 1px solid var(--p-line); border-radius: 6px; background: var(--p-surface); padding: 4px 7px; font-size: 10px; }
+    #notecam-preview .admin-actions .delete { color: var(--p-red); }
+    #notecam-preview .feedback-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    #notecam-preview .feedback-list { padding: 0 14px; }
+    #notecam-preview .feedback-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--p-line); }
+    #notecam-preview .feedback-item:last-child { border-bottom: 0; }
+    #notecam-preview .feedback-title { font-weight: 600; }
+    #notecam-preview .feedback-meta { margin-top: 4px; color: var(--p-muted); font-size: 10px; }
+    #notecam-preview .feedback-copy { margin-top: 7px; color: var(--p-muted); font-size: 11px; }
+    #notecam-preview .feedback-form { display: grid; gap: 10px; padding: 14px; }
+    #notecam-preview .feedback-form input, #notecam-preview .feedback-form textarea, #notecam-preview .feedback-form select { width: 100%; border: 1px solid var(--p-line); border-radius: 7px; background: var(--p-bg); padding: 9px 10px; }
+    #notecam-preview .feedback-form textarea { min-height: 74px; resize: vertical; }
+    #notecam-preview .top-notifications { position: relative; }
+    #notecam-preview .notification-button { position: relative; border: 1px solid var(--p-line); border-radius: 8px; background: var(--p-surface); padding: 6px 9px; }
+    #notecam-preview .notification-button::after { content: ""; position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--p-red); }
+    #notecam-preview .notification-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--p-line); border-radius: 16px; background: var(--p-surface); color: var(--p-text); box-shadow: 0 24px 80px #0004; }
+    #notecam-preview .notification-dialog::backdrop { background: #101b1666; backdrop-filter: blur(3px); }
+    #notecam-preview .notification-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--p-line); }
+    #notecam-preview .notification-dialog h2 { font-size: 18px; }
+    #notecam-preview .notification-close { width: 32px; height: 32px; border: 1px solid var(--p-line); border-radius: 8px; background: var(--p-subtle); font-size: 20px; line-height: 1; }
+    #notecam-preview .notification-dialog-body { padding: 20px; }
+    #notecam-preview .notification-context { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    #notecam-preview .notification-photo { margin: 0 0 16px; }
+    #notecam-preview .notification-photo img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; }
+    #notecam-preview .notification-photo figcaption { margin-top: 7px; font-size: 11px; color: var(--p-muted); }
+    #notecam-preview .notification-message { padding: 14px; border: 1px solid var(--p-line); border-radius: 10px; background: var(--p-subtle); }
+    #notecam-preview .notification-message p { font-size: 13px; line-height: 1.7; }
+    #notecam-preview .notification-dialog-foot { display: flex; justify-content: flex-end; padding: 0 20px 20px; }
+    #notecam-preview .notification-dialog-foot button { min-width: 88px; font-size: 13px; }
+    @media (max-width: 720px) {
+      #notecam-preview .layout { grid-template-columns: 1fr; }
+      #notecam-preview .sidebar { border-right: 0; border-bottom: 1px solid var(--p-line); padding: 9px; }
+      #notecam-preview .side-label, #notecam-preview .side-bottom { display: none; }
+      #notecam-preview .side-nav { display: flex; overflow-x: auto; }
+      #notecam-preview .side-nav button { width: auto; white-space: nowrap; }
+      #notecam-preview .main { padding: 14px; }
+      #notecam-preview .grid-live, #notecam-preview .profile-grid { grid-template-columns: 1fr; }
+      #notecam-preview .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      #notecam-preview .admin-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      #notecam-preview .chart-grid { grid-template-columns: 1fr; }
+      #notecam-preview .scene { min-height: 225px; }
+      #notecam-preview .top { padding: 0 13px; }
+    }
