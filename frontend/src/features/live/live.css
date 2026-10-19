@@ -1,0 +1,14 @@
+.camera-placeholder {
+  min-height: 225px;
+  padding: 32px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--subtle);
+  color: var(--muted);
+}
+.camera-placeholder p {
+  max-width: 320px;
+}
