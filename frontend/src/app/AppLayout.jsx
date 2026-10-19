@@ -2,15 +2,21 @@ import { getNavigation } from './navigation.js'
 import './AppLayout.css'
 import '../shared/styles/controls.css'
 
-export default function AppLayout({ user, page, onNavigate, onLogout, busy, children }) {
+export default function AppLayout({ user, page, onNavigate, onLogout, onHome, busy, children }) {
   const admin = user.role === 'admin'
   return (
     <div className="dashboard workspace">
       <div className="dashboard-app">
         <header className="dashboard-top">
-          <div className="dashboard-brand">
+          <button
+            type="button"
+            className="dashboard-brand"
+            aria-label="홈으로 이동"
+            disabled={busy}
+            onClick={onHome}
+          >
             <span aria-hidden="true">⌂</span>우리집 노트캠
-          </div>
+          </button>
           <div className="dashboard-user">
             <span>{admin ? '관리자' : '일반 사용자'}</span>
             <button type="button" disabled={busy} onClick={onLogout}>

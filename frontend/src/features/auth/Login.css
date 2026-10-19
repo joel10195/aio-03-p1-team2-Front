@@ -29,8 +29,15 @@ body {
   box-shadow: 0 16px 48px rgb(30 60 40 / 7%);
 }
 
-.login-brand {
+.login-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 32px;
+}
+
+.login-brand {
   color: #39744d;
   font-size: 25px;
   font-weight: 800;
@@ -87,6 +94,28 @@ body {
 
 .login-card button:hover:not(:disabled) {
   background: #2c5e3d;
+}
+
+.login-card button.login-home {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #c9d9cd;
+  border-radius: 8px;
+  background: #fff;
+  color: #39744d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.login-card button.login-home:hover:not(:disabled) {
+  background: #f1f8f3;
+}
+
+.login-card button.login-home:focus-visible {
+  outline: 3px solid #d6eadb;
+  outline-offset: 2px;
 }
 
 .login-card button:disabled {

@@ -13,7 +13,7 @@ import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
 import { getDefaultPage } from './navigation.js'
 
-function AuthenticatedApp({ session, onLogout, onUnauthorized }) {
+function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   const [page, setPage] = useState(() => getDefaultPage(session.user.role))
   const [busy, setBusy] = useState(false)
   const client = useMemo(
@@ -45,7 +45,14 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized }) {
       content = <LivePage {...props} />
   }
   return (
-    <AppLayout user={session.user} page={page} onNavigate={setPage} onLogout={onLogout} busy={busy}>
+    <AppLayout
+      user={session.user}
+      page={page}
+      onNavigate={setPage}
+      onLogout={onLogout}
+      onHome={onHome}
+      busy={busy}
+    >
       {content}
     </AppLayout>
   )
@@ -53,6 +60,27 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized }) {
 
 export default function App() {
   const auth = useAuth()
+  const [showHome, setShowHome] = useState(false)
+
+  function goHome() {
+    if (!auth.session) {
+      auth.switchMode('login')
+      auth.setShowLogin(false)
+    }
+    setShowHome(true)
+    window.scrollTo?.(0, 0)
+  }
+
+  function enterService() {
+    setShowHome(false)
+    if (!auth.session) auth.setShowLogin(true)
+    window.scrollTo?.(0, 0)
+  }
+
+  if (showHome)
+    return (
+      <Landing onLogin={enterService} onHome={goHome} isAuthenticated={Boolean(auth.session)} />
+    )
   if (auth.session)
     return (
       <AuthenticatedApp
@@ -60,8 +88,9 @@ export default function App() {
         session={auth.session}
         onLogout={auth.logout}
         onUnauthorized={auth.handleUnauthorized}
+        onHome={goHome}
       />
     )
-  if (auth.showLogin) return <AuthPage auth={auth} />
-  return <Landing onLogin={() => auth.setShowLogin(true)} />
+  if (auth.showLogin) return <AuthPage auth={auth} onHome={goHome} />
+  return <Landing onLogin={enterService} onHome={goHome} />
 }
