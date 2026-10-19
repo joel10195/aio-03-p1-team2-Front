@@ -6,12 +6,15 @@ export default function AuthPage({ auth, onHome }) {
   return (
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
-        <div className="login-card-header">
-          <div className="login-brand">NoteCam</div>
-          <button type="button" className="login-home" onClick={onHome} disabled={busy}>
-            <span aria-hidden="true">←</span> 홈으로
-          </button>
-        </div>
+        <button
+          type="button"
+          className="login-brand"
+          aria-label="NoteCam 홈으로 이동"
+          onClick={onHome}
+          disabled={busy}
+        >
+          NoteCam
+        </button>
 
         <h1 id="login-title">{mode === 'login' ? '로그인' : '회원가입'}</h1>
         <p className="login-description">

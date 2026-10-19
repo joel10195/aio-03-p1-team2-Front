@@ -79,7 +79,12 @@ export default function App() {
 
   if (showHome)
     return (
-      <Landing onLogin={enterService} onHome={goHome} isAuthenticated={Boolean(auth.session)} />
+      <Landing
+        onLogin={enterService}
+        onLogout={auth.logout}
+        onHome={goHome}
+        isAuthenticated={Boolean(auth.session)}
+      />
     )
   if (auth.session)
     return (
