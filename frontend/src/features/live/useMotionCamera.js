@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createCameraSession } from './browserCamera'
 import { registerBrowserCamera } from './registerCamera'
 
-const isTerminal = run => !run || ['stopped', 'failed'].includes(run.status)
+const isTerminal = (run) => !run || ['stopped', 'failed'].includes(run.status)
 
 export function useMotionCamera(request) {
   const videoRef = useRef(null)
@@ -28,7 +28,7 @@ export function useMotionCamera(request) {
     if (!session) return
     setDevice(null)
     setPhase('stopping')
-    setRun(previous => previous && { ...previous, status: 'stopping' })
+    setRun((previous) => previous && { ...previous, status: 'stopping' })
     try {
       // stop() releases the local stream synchronously, before any server wait.
       const next = await session.stop()
@@ -43,7 +43,11 @@ export function useMotionCamera(request) {
       if (!mounted.current || sessionRef.current !== session) return
       setError(cause.message)
       if (session.run) setRun({ ...session.run, status: 'stopping' })
-      else { sessionRef.current = null; setRun(null); setPhase('idle') }
+      else {
+        sessionRef.current = null
+        setRun(null)
+        setPhase('idle')
+      }
     }
   }
 
@@ -54,7 +58,8 @@ export function useMotionCamera(request) {
     setError('')
     setStatusError('')
     const session = createCameraSession({
-      video: videoRef.current, request,
+      video: videoRef.current,
+      request,
       prepare: async (stream, signal) => {
         if (mounted.current && sessionRef.current === session) {
           setDevice({ label: stream.getVideoTracks()[0].label || '기본 웹캠' })
@@ -62,7 +67,7 @@ export function useMotionCamera(request) {
         const camera = await registerBrowserCamera(request, stream, signal)
         return { camera_id: camera.id }
       },
-      onStarted: next => {
+      onStarted: (next) => {
         if (mounted.current && sessionRef.current === session) {
           setRun(next)
           if (isTerminal(next)) {
@@ -70,11 +75,12 @@ export function useMotionCamera(request) {
             sessionRef.current = null
             setDevice(null)
             setPhase('idle')
-            if (next.status === 'failed') setError(next.error_message || '감지 실행이 실패했습니다.')
+            if (next.status === 'failed')
+              setError(next.error_message || '감지 실행이 실패했습니다.')
           } else setPhase('recording')
         }
       },
-      onError: cause => {
+      onError: (cause) => {
         if (mounted.current && sessionRef.current === session) {
           setError(cause.message)
           void stop()
@@ -82,8 +88,9 @@ export function useMotionCamera(request) {
       },
     })
     sessionRef.current = session
-    try { await session.start() }
-    catch (cause) {
+    try {
+      await session.start()
+    } catch (cause) {
       if (mounted.current && sessionRef.current === session) {
         setError(cause.message)
         await stop()
@@ -120,15 +127,28 @@ export function useMotionCamera(request) {
         if ([401, 403].includes(cause.status)) {
           void sessionRef.current?.stop().catch(() => {})
           finish()
-          setRun(previous => previous && { ...previous, status: 'failed' })
+          setRun((previous) => previous && { ...previous, status: 'failed' })
           return
         }
       }
       if (!controller.signal.aborted) timer = setTimeout(poll, 3000)
     }
     void poll()
-    return () => { controller.abort(); clearTimeout(timer) }
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
   }, [request, runId, terminal])
 
-  return { videoRef, device, start, stop, run, starting: phase === 'starting', stopping: phase === 'stopping', active: phase === 'recording', error: error || statusError }
+  return {
+    videoRef,
+    device,
+    start,
+    stop,
+    run,
+    starting: phase === 'starting',
+    stopping: phase === 'stopping',
+    active: phase === 'recording',
+    error: error || statusError,
+  }
 }

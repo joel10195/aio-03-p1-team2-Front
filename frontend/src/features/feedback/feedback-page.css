@@ -1,0 +1,208 @@
+.feedback-page .feedback-toolbar,
+.feedback-page .feedback-views {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.feedback-page .feedback-views {
+  justify-content: flex-start;
+}
+.feedback-page .feedback-views button[aria-pressed='true'] {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.feedback-page .form-panel {
+  margin-bottom: 12px;
+}
+.feedback-page .feedback-message:empty {
+  display: none;
+}
+.feedback-page .feedback-message {
+  margin-bottom: 12px;
+}
+.feedback-page .feedback-form {
+  padding: 14px;
+}
+
+.feedback-page .feedback-form fieldset {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.feedback-page .feedback-form label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.feedback-page .feedback-form input,
+.feedback-page .feedback-form textarea,
+.feedback-page .feedback-form select {
+  width: 100%;
+  padding: 9px 10px;
+  margin-bottom: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+}
+
+.feedback-page .feedback-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.feedback-page .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.feedback-page .feedback-list {
+  padding: 0 14px;
+}
+
+.feedback-page .feedback-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.feedback-page .feedback-item:last-child {
+  border-bottom: 0;
+}
+
+.feedback-page .feedback-detail {
+  min-width: 0;
+}
+
+.feedback-page .feedback-title {
+  overflow-wrap: anywhere;
+}
+
+.feedback-page .feedback-meta {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.feedback-page .feedback-copy {
+  margin-top: 9px;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback-page .status-tag {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.feedback-page .status-tag.resolved {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.feedback-page .status-tag.in_progress {
+  background: light-dark(#fff3d8, #46351d);
+  color: light-dark(#a56d19, #f0ca83);
+}
+
+.feedback-page .feedback-message {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.feedback-page .feedback-message:empty {
+  display: none;
+}
+
+.feedback-page .feedback-message:not(:empty) {
+  margin-bottom: 12px;
+}
+
+.feedback-page .feedback-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+
+.feedback-page .feedback-filters label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.feedback-page .feedback-filters select {
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.feedback-page .refresh-button {
+  margin-left: auto;
+}
+
+.feedback-page .admin-reply {
+  padding: 12px;
+  margin-top: 14px;
+  border-radius: 8px;
+  background: var(--green-soft);
+  font-size: 12px;
+}
+
+.feedback-page .admin-reply p,
+.feedback-page .processing-copy p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback-page .processing-copy {
+  padding: 12px;
+  margin-bottom: 7px;
+  border-radius: 7px;
+  background: var(--subtle);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .feedback-page .feedback-item {
+    grid-template-columns: 1fr;
+  }
+  .feedback-page .feedback-item > .actions {
+    justify-self: end;
+  }
+  .feedback-page .feedback-filters label {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+}
+
+.feedback-page h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.feedback-page p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}

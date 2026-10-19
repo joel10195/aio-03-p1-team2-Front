@@ -11,31 +11,55 @@ function abortable(promise, signal) {
 export async function openDefaultCamera(video, { signal } = {}) {
   let stream
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('카메라를 사용하려면 HTTPS 또는 localhost로 접속해 주세요.')
+    if (!navigator.mediaDevices?.getUserMedia)
+      throw new Error('카메라를 사용하려면 HTTPS 또는 localhost로 접속해 주세요.')
     signal?.throwIfAborted()
     const opening = navigator.mediaDevices.getUserMedia({ video: true, audio: false })
     // Browser permission prompts cannot be cancelled; release a late stream without displaying it.
-    opening.then(next => { if (signal?.aborted) next.getTracks().forEach(track => track.stop()) }, () => {})
+    opening.then(
+      (next) => {
+        if (signal?.aborted) next.getTracks().forEach((track) => track.stop())
+      },
+      () => {},
+    )
     stream = await abortable(opening, signal)
     signal?.throwIfAborted()
     video.srcObject = stream
     await abortable(video.play(), signal)
     signal?.throwIfAborted()
-    if (!video.videoWidth || !video.videoHeight) throw new Error('카메라에서 영상을 받지 못했습니다.')
+    if (!video.videoWidth || !video.videoHeight)
+      throw new Error('카메라에서 영상을 받지 못했습니다.')
     return stream
   } catch (error) {
-    stream?.getTracks().forEach(track => track.stop())
+    stream?.getTracks().forEach((track) => track.stop())
     if (stream && video.srcObject === stream) video.srcObject = null
-    if (error.name === 'NotAllowedError') throw new Error('카메라 권한이 거부되었습니다. 브라우저에서 카메라 사용을 허용해 주세요.')
-    if (error.name === 'NotFoundError') throw new Error('사용 가능한 카메라가 없습니다. 카메라 연결을 확인해 주세요.')
+    if (error.name === 'NotAllowedError')
+      throw new Error('카메라 권한이 거부되었습니다. 브라우저에서 카메라 사용을 허용해 주세요.')
+    if (error.name === 'NotFoundError')
+      throw new Error('사용 가능한 카메라가 없습니다. 카메라 연결을 확인해 주세요.')
     throw error
   }
 }
 
 // 세션이 웹캠을 소유합니다. 중지 시 트랙을 먼저 해제하고 서버 종료는 별도로 기다립니다.
-export function createCameraSession({ video, stream: previewStream, request, payload, prepare, onStarted, onError }) {
+export function createCameraSession({
+  video,
+  stream: previewStream,
+  request,
+  payload,
+  prepare,
+  onStarted,
+  onError,
+}) {
   const controller = new AbortController()
-  let stream = previewStream, run, stopped = false, runRequest, stopRequest, timer, wake, ended
+  let stream = previewStream,
+    run,
+    stopped = false,
+    runRequest,
+    stopRequest,
+    timer,
+    wake,
+    ended
 
   function close() {
     if (stopped) return
@@ -44,22 +68,27 @@ export function createCameraSession({ video, stream: previewStream, request, pay
     clearTimeout(timer)
     wake?.()
     if (ended) stream?.getVideoTracks()[0].removeEventListener('ended', ended)
-    stream?.getTracks().forEach(track => track.stop())
+    stream?.getTracks().forEach((track) => track.stop())
     if (stream && video.srcObject === stream) video.srcObject = null
   }
 
   async function stop() {
     close()
     if (runRequest && !run) await runRequest.catch(() => {})
-    if (run && !stopRequest) stopRequest = request(`/api/motion/runs/${run.id}/stop`, { method: 'POST' })
+    if (run && !stopRequest)
+      stopRequest = request(`/api/motion/runs/${run.id}/stop`, { method: 'POST' })
     return stopRequest
   }
 
   async function start() {
     try {
       if (!stream) stream = await openDefaultCamera(video, { signal: controller.signal })
-      if (stopped) { await stop(); return null }
-      if (!video.videoWidth || !video.videoHeight) throw new Error('카메라에서 영상을 받지 못했습니다.')
+      if (stopped) {
+        await stop()
+        return null
+      }
+      if (!video.videoWidth || !video.videoHeight)
+        throw new Error('카메라에서 영상을 받지 못했습니다.')
       const canvas = document.createElement('canvas')
       canvas.width = video.videoWidth
       canvas.height = video.videoHeight
@@ -70,27 +99,43 @@ export function createCameraSession({ video, stream: previewStream, request, pay
       if (stopped) return null
       runRequest = request('/api/motion/runs', { method: 'POST', body })
       run = await runRequest
-      if (stopped) { await stop(); return null }
+      if (stopped) {
+        await stop()
+        return null
+      }
       onStarted(run)
       const started = performance.now()
       let sequence = 0
       async function pump() {
         while (!stopped) {
-          if (video.videoWidth !== canvas.width || video.videoHeight !== canvas.height) throw new Error('카메라 해상도가 바뀌었습니다. 감지를 다시 시작해 주세요.')
+          if (video.videoWidth !== canvas.width || video.videoHeight !== canvas.height)
+            throw new Error('카메라 해상도가 바뀌었습니다. 감지를 다시 시작해 주세요.')
           const captured = performance.now()
           context.drawImage(video, 0, 0, canvas.width, canvas.height)
-          const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
           if (stopped) return
-          if (!blob || blob.size > 5 * 1024 * 1024) throw new Error('영상 프레임을 5 MiB 이하의 JPEG로 만들 수 없습니다. 카메라 해상도를 낮춰 주세요.')
+          if (!blob || blob.size > 5 * 1024 * 1024)
+            throw new Error(
+              '영상 프레임을 5 MiB 이하의 JPEG로 만들 수 없습니다. 카메라 해상도를 낮춰 주세요.',
+            )
           const body = new FormData()
           body.append('file', blob, 'frame.jpg')
           body.append('sequence_no', String(sequence++))
           body.append('timestamp_sec', String((captured - started) / 1000))
-          await request(`/api/motion/runs/${run.id}/frames`, { method: 'POST', body, signal: controller.signal, timeout: 5000 })
-          if (!stopped) await new Promise(resolve => { wake = resolve; timer = setTimeout(resolve, Math.max(0, 100 - (performance.now() - captured))) })
+          await request(`/api/motion/runs/${run.id}/frames`, {
+            method: 'POST',
+            body,
+            signal: controller.signal,
+            timeout: 5000,
+          })
+          if (!stopped)
+            await new Promise((resolve) => {
+              wake = resolve
+              timer = setTimeout(resolve, Math.max(0, 100 - (performance.now() - captured)))
+            })
         }
       }
-      const fail = error => {
+      const fail = (error) => {
         if (stopped) return
         onError(error)
         void stop().catch(() => {})
@@ -106,5 +151,15 @@ export function createCameraSession({ video, stream: previewStream, request, pay
       throw error
     }
   }
-  return { start, stop, close, get run() { return run }, get stopped() { return stopped } }
+  return {
+    start,
+    stop,
+    close,
+    get run() {
+      return run
+    },
+    get stopped() {
+      return stopped
+    },
+  }
 }

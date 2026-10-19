@@ -10,19 +10,48 @@ afterEach(() => {
   if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument)
   else delete globalThis.document
 })
-const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
+const deferred = () => {
+  let resolve
+  const promise = new Promise((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 function setup(getUserMedia) {
   let stops = 0
-  const track = { stop() { stops++ }, addEventListener() {}, removeEventListener() {} }
+  const track = {
+    stop() {
+      stops++
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
   const stream = { getTracks: () => [track], getVideoTracks: () => [track] }
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: { getUserMedia: getUserMedia || (async () => stream) } } })
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => ({ getContext: () => ({ drawImage() {} }), toBlob: callback => callback(new Blob(['jpeg'], { type: 'image/jpeg' })) }) } })
-  return { stream, video: { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {} }, get stops() { return stops } }
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { mediaDevices: { getUserMedia: getUserMedia || (async () => stream) } },
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: () => ({
+        getContext: () => ({ drawImage() {} }),
+        toBlob: (callback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' })),
+      }),
+    },
+  })
+  return {
+    stream,
+    video: { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {} },
+    get stops() {
+      return stops
+    },
+  }
 }
 
 test('카메라 등록은 장치 선택 없이 브라우저 기본 웹캠을 연다', async () => {
-  const media = setup(async constraints => {
+  const media = setup(async (constraints) => {
     assert.deepEqual(constraints, { video: true, audio: false })
     return media.stream
   })
@@ -34,11 +63,19 @@ test('중지하면 등록된 웹캠도 해제하고 서버 실행을 종료한�
   const media = setup(() => assert.fail('이미 열린 웹캠을 다시 요청하면 안 됩니다.'))
   media.video.srcObject = media.stream
   let stopRequests = 0
-  const session = createCameraSession({ video: media.video, stream: media.stream, request: async path => {
-    if (path === '/api/motion/runs') return { id: 'run' }
-    if (path.endsWith('/stop')) stopRequests++
-    return {}
-  }, onStarted() {}, onError(error) { assert.fail(error.message) } })
+  const session = createCameraSession({
+    video: media.video,
+    stream: media.stream,
+    request: async (path) => {
+      if (path === '/api/motion/runs') return { id: 'run' }
+      if (path.endsWith('/stop')) stopRequests++
+      return {}
+    },
+    onStarted() {},
+    onError(error) {
+      assert.fail(error.message)
+    },
+  })
   await session.start()
   await session.stop()
   assert.equal(stopRequests, 1)
@@ -50,7 +87,14 @@ test('권한 요청 중 중지하면 늦게 열린 카메라를 닫고 실행을
   const permission = deferred()
   const media = setup(() => permission.promise)
   let requests = 0
-  const session = createCameraSession({ video: media.video, request: async () => { requests++ }, onStarted() {}, onError() {} })
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => {
+      requests++
+    },
+    onStarted() {},
+    onError() {},
+  })
   const opening = session.start()
   await session.stop()
   permission.resolve(media.stream)
@@ -64,11 +108,22 @@ test('실행 생성 중 중지해도 응답 ID를 받아 서버 실행을 한 �
   const creating = deferred()
   const media = setup()
   const paths = []
-  const session = createCameraSession({ video: media.video, payload: { camera_id: 'camera' }, request: async path => {
-    paths.push(path)
-    if (path === '/api/motion/runs') { creating.resolve(); return created.promise }
-    return { status: 'stopping' }
-  }, onStarted() { assert.fail('취소한 실행을 활성화하면 안 됩니다.') }, onError() {} })
+  const session = createCameraSession({
+    video: media.video,
+    payload: { camera_id: 'camera' },
+    request: async (path) => {
+      paths.push(path)
+      if (path === '/api/motion/runs') {
+        creating.resolve()
+        return created.promise
+      }
+      return { status: 'stopping' }
+    },
+    onStarted() {
+      assert.fail('취소한 실행을 활성화하면 안 됩니다.')
+    },
+    onError() {},
+  })
   const opening = session.start()
   await creating.promise
   const stopping = session.stop()
@@ -88,14 +143,28 @@ test('프레임 응답을 기다리고 rate_limited 뒤에는 다음 순번을 �
   const second = deferred()
   const sent = []
   let stopRequests = 0
-  const session = createCameraSession({ video: media.video, payload: { camera_id: 'camera' }, request: async (path, options) => {
-    if (path === '/api/motion/runs') return { id: 'run' }
-    if (path.endsWith('/stop')) { stopRequests++; return { status: 'stopping' } }
-    sent.push({ sequence: options.body.get('sequence_no'), time: Number(options.body.get('timestamp_sec')) })
-    if (sent.length === 1) return first.promise
-    second.resolve()
-    return { accepted: true }
-  }, onStarted() {}, onError(error) { assert.fail(error.message) } })
+  const session = createCameraSession({
+    video: media.video,
+    payload: { camera_id: 'camera' },
+    request: async (path, options) => {
+      if (path === '/api/motion/runs') return { id: 'run' }
+      if (path.endsWith('/stop')) {
+        stopRequests++
+        return { status: 'stopping' }
+      }
+      sent.push({
+        sequence: options.body.get('sequence_no'),
+        time: Number(options.body.get('timestamp_sec')),
+      })
+      if (sent.length === 1) return first.promise
+      second.resolve()
+      return { accepted: true }
+    },
+    onStarted() {},
+    onError(error) {
+      assert.fail(error.message)
+    },
+  })
   await session.start()
   await new Promise(setImmediate)
   assert.equal(sent.length, 1)
@@ -103,7 +172,10 @@ test('프레임 응답을 기다리고 rate_limited 뒤에는 다음 순번을 �
   await second.promise
   await session.stop()
   await session.stop()
-  assert.deepEqual(sent.map(item => item.sequence), ['0', '1'])
+  assert.deepEqual(
+    sent.map((item) => item.sequence),
+    ['0', '1'],
+  )
   assert.ok(sent[1].time > sent[0].time)
   assert.equal(stopRequests, 1)
   assert.equal(media.video.srcObject, null)
@@ -113,11 +185,19 @@ test('프레임 전송 실패 시 카메라와 서버 실행을 정리한다', a
   const media = setup()
   const failed = deferred()
   let stopRequests = 0
-  const session = createCameraSession({ video: media.video, request: async path => {
-    if (path === '/api/motion/runs') return { id: 'run' }
-    if (path.endsWith('/stop')) { stopRequests++; return {} }
-    throw new Error('연결 끊김')
-  }, onStarted() {}, onError: failed.resolve })
+  const session = createCameraSession({
+    video: media.video,
+    request: async (path) => {
+      if (path === '/api/motion/runs') return { id: 'run' }
+      if (path.endsWith('/stop')) {
+        stopRequests++
+        return {}
+      }
+      throw new Error('연결 끊김')
+    },
+    onStarted() {},
+    onError: failed.resolve,
+  })
   await session.start()
   assert.equal((await failed.promise).message, '연결 끊김')
   await session.stop()
@@ -125,20 +205,33 @@ test('프레임 전송 실패 시 카메라와 서버 실행을 정리한다', a
   assert.ok(media.stops > 0)
 })
 
-
 test('서버 종료 응답이 느려도 웹캠 해제와 프레임 요청 취소는 먼저 끝난다', async () => {
   const media = setup()
   const serverStopped = deferred()
   const framePending = deferred()
   let frameSignal
   let stops = 0
-  const session = createCameraSession({ video: media.video, request: async (path, options) => {
-    if (path === '/api/motion/runs') return { id: 'slow-stop' }
-    if (path.endsWith('/stop')) { stops++; return serverStopped.promise }
-    frameSignal = options.signal
-    framePending.resolve()
-    return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }))
-  }, onStarted() {}, onError(error) { assert.fail(error.message) } })
+  const session = createCameraSession({
+    video: media.video,
+    request: async (path, options) => {
+      if (path === '/api/motion/runs') return { id: 'slow-stop' }
+      if (path.endsWith('/stop')) {
+        stops++
+        return serverStopped.promise
+      }
+      frameSignal = options.signal
+      framePending.resolve()
+      return new Promise((resolve, reject) =>
+        options.signal.addEventListener('abort', () => reject(options.signal.reason), {
+          once: true,
+        }),
+      )
+    },
+    onStarted() {},
+    onError(error) {
+      assert.fail(error.message)
+    },
+  })
   await session.start()
   await framePending.promise
   const stopping = session.stop()
@@ -157,9 +250,21 @@ test('카메라 등록 응답을 기다리는 중 취소해도 웹캠을 즉시 
   const registered = deferred()
   const registering = deferred()
   let requests = 0
-  const session = createCameraSession({ video: media.video, request: async () => { requests++; return {} },
-    prepare: async (stream, signal) => { registering.resolve(signal); return registered.promise },
-    onStarted() { assert.fail('취소한 실행은 시작하면 안 됩니다.') }, onError() {} })
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => {
+      requests++
+      return {}
+    },
+    prepare: async (stream, signal) => {
+      registering.resolve(signal)
+      return registered.promise
+    },
+    onStarted() {
+      assert.fail('취소한 실행은 시작하면 안 됩니다.')
+    },
+    onError() {},
+  })
   const opening = session.start()
   const registrationSignal = await registering.promise
   await session.stop()
@@ -174,7 +279,12 @@ test('카메라 등록 응답을 기다리는 중 취소해도 웹캠을 즉시 
 test('권한 응답을 기다리지 않고 준비를 취소하고 나중에 허용한 스트림도 해제한다', async () => {
   const permission = deferred()
   const media = setup(() => permission.promise)
-  const session = createCameraSession({ video: media.video, request: async () => assert.fail('서버 실행을 만들면 안 됩니다.'), onStarted() {}, onError() {} })
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => assert.fail('서버 실행을 만들면 안 됩니다.'),
+    onStarted() {},
+    onError() {},
+  })
   const opening = session.start()
   await session.stop()
   assert.equal(await opening, null)
@@ -188,8 +298,16 @@ test('영상 준비가 멈춰 있어도 취소하면 웹캠을 해제한다', as
   const media = setup()
   const playing = deferred()
   const playback = deferred()
-  media.video.play = () => { playing.resolve(); return playback.promise }
-  const session = createCameraSession({ video: media.video, request: async () => assert.fail('서버 실행을 만들면 안 됩니다.'), onStarted() {}, onError() {} })
+  media.video.play = () => {
+    playing.resolve()
+    return playback.promise
+  }
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => assert.fail('서버 실행을 만들면 안 됩니다.'),
+    onStarted() {},
+    onError() {},
+  })
   const opening = session.start()
   await playing.promise
   await session.stop()

@@ -1,104 +1,52 @@
 :root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color-scheme: light dark;
-  background: light-dark(#fff, #111714);
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
-body { margin: 0; }
-#notecam-preview { max-width: 1440px; margin: 0 auto; padding: 24px; }
-#notecam-preview .layout { min-height: 620px; }
-#notecam-preview button:focus-visible,
-#notecam-preview input:focus-visible,
-#notecam-preview select:focus-visible,
-#notecam-preview textarea:focus-visible {
-  outline: 2px solid var(--p-green);
-  outline-offset: 3px;
-}
-#notecam-preview button:disabled { cursor: not-allowed; opacity: .5; }
-#notecam-preview button:not(:disabled):hover { filter: brightness(.96); }
-#notecam-preview .feedback-panel { margin-top: 12px; }
-#notecam-preview .feedback-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
-#notecam-preview .feedback-title { overflow-wrap: anywhere; }
-#notecam-preview .feedback-content-cell { min-width: 180px; max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
-#notecam-preview .save-message:empty { display: none; }
-#notecam-preview .save-message { margin: 10px 0; color: var(--p-green); font-size: 12px; }
-#notecam-preview .empty-state { padding: 24px; text-align: center; color: var(--p-muted); }
-#notecam-preview .security-note { margin: 12px 0; font-size: 12px; }
-#notecam-preview .security-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-#notecam-preview .scene-preview-label { position: absolute; right: 14px; bottom: 14px; padding: 4px 8px; border-radius: 6px; background: #171d1acc; color: white; font-size: 10px; }
-#notecam-preview .scene-entrance .window-shape { left: 36%; top: 12%; width: 30%; height: 80%; background: #796654; border-color: #d3cbbb; }
-#notecam-preview .scene-entrance .curtain,
-#notecam-preview .scene-entrance .sofa,
-#notecam-preview .scene-entrance .table-shape { display: none; }
-#notecam-preview .notification-photo img { display: block; width: 100%; height: auto; }
-#notecam-preview .notification-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
-#notecam-preview .feedback-form textarea { min-height: 120px; resize: vertical; }
-#notecam-preview .vision-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-#notecam-preview .api-error { color: var(--p-red); white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0; font-size: 12px; }
-#notecam-preview .live-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 12px; }
-#notecam-preview .record-control { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--p-line); border-radius: 50%; background: var(--p-surface); cursor: pointer; }
-#notecam-preview .record-control span { width: 24px; height: 24px; border-radius: 50%; background: #df423c; }
-#notecam-preview .record-control[data-recording="true"] { background: #df423c12; border-color: #df423c; }
-#notecam-preview .record-control[data-recording="true"] span { width: 18px; height: 18px; border-radius: 3px; }
-#notecam-preview .live-view { grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); align-items: start; }
-#notecam-preview .camera-scene { position: relative; background: #17221c; }
-#notecam-preview .camera-scene video { display: block; width: 100%; height: clamp(420px, 60dvh, 640px); object-fit: contain; }
-#notecam-preview .camera-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #dce5df; text-align: center; font-size: 12px; }
-#notecam-preview .camera-live { position: absolute; top: 12px; left: 14px; display: flex; align-items: center; gap: 6px; background: #171d1acc; color: white; padding: 5px 8px; border-radius: 6px; font-size: 11px; }
-#notecam-preview .camera-live .dot { background: #ef5b51; }
-#notecam-preview .motion-event { width: 100%; grid-template-columns: minmax(0, 1fr); text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--p-line); }
-#notecam-preview .events-panel table { table-layout: fixed; }
-#notecam-preview .events-panel th:first-child { width: 34%; }
-#notecam-preview .events-panel th:last-child { width: 54px; }
-#notecam-preview .events-panel .event-date { white-space: normal; line-height: 1.6; }
-#notecam-preview .events-panel .event-summary { white-space: normal; overflow-wrap: anywhere; }
-#notecam-preview .events-panel .event-open-cell { padding: 6px; }
-#notecam-preview .event-open { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--p-line); border-radius: 10px; background: var(--p-subtle); color: var(--p-muted); cursor: pointer; }
-#notecam-preview .event-open:hover { background: var(--p-green-soft); border-color: var(--p-green); color: var(--p-green); }
-#notecam-preview .question-settings-dialog textarea { width: 100%; min-height: 110px; resize: vertical; padding: 10px; border: 1px solid var(--p-line); border-radius: 7px; background: var(--p-bg); color: var(--p-text); font: inherit; }
-#notecam-preview .event-detail-dialog { width: min(840px, calc(100vw - 32px)); max-width: 840px; }
-#notecam-preview .event-id { overflow-wrap: anywhere; margin-bottom: 12px; }
-#notecam-preview .analysis-result { margin-top: 12px; padding: 14px; background: var(--p-subtle); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-#notecam-preview .part-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-#notecam-preview .part-list [aria-pressed="true"] { background: var(--p-green-soft); border-color: var(--p-green); }
-#notecam-preview .evidence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-#notecam-preview .evidence-photo { margin: 0; min-width: 0; }
-#notecam-preview .evidence-photo img { display: block; width: 100%; height: auto; border-radius: 7px; }
-#notecam-preview .evidence-photo figcaption { margin-top: 5px; color: var(--p-muted); font-size: 11px; }
-@media (max-width: 720px) {
-  #notecam-preview { padding: 12px; }
-  #notecam-preview .layout { min-height: 560px; }
-  #notecam-preview .heading { flex-wrap: wrap; }
-  #notecam-preview .top-right { gap: 8px; }
-  #notecam-preview .preview-switch { flex-wrap: wrap; }
-  #notecam-preview .evidence-grid { grid-template-columns: 1fr; }
-  #notecam-preview .live-view { grid-template-columns: 1fr; }
-  #notecam-preview .camera-scene video { height: clamp(320px, 50dvh, 480px); }
-  #notecam-preview .feedback-item { grid-template-columns: minmax(0, 1fr); }
-  #notecam-preview .feedback-item .admin-actions { justify-content: flex-start; }
-}
-@media (max-width: 380px) {
-  #notecam-preview { padding: 8px; }
-  #notecam-preview .brand { font-size: 14px; gap: 6px; }
-  #notecam-preview .top-right > span:first-child { display: none; }
+body {
+  margin: 0;
 }
 
-#notecam-preview .question-list-head, #notecam-preview .question-input-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#notecam-preview .question-list-head { margin-bottom: 12px; }
-#notecam-preview .question-list-head h3 { margin: 0; }
-#notecam-preview .question-inputs { display: grid; gap: 14px; }
-#notecam-preview .question-input-head { margin-bottom: 6px; }
-#notecam-preview .question-remove { background: transparent; border: 0; color: var(--p-muted); font: inherit; cursor: pointer; padding: 5px 8px; }
-#notecam-preview .question-settings-dialog .question-input textarea { min-height: 76px; }
-#notecam-preview .analysis-items { display: grid; gap: 14px; min-width: 0; width: 100%; text-align: left; }
-#notecam-preview .analysis-item { display: grid; gap: 5px; min-width: 0; line-height: 1.5; }
-#notecam-preview .analysis-item + .analysis-item { border-top: 1px solid var(--p-line); padding-top: 12px; }
-#notecam-preview .analysis-item-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-#notecam-preview .analysis-item-heading strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-#notecam-preview .analysis-verdict { flex-shrink: 0; font-size: 11px; color: var(--p-muted); }
-#notecam-preview .analysis-verdict.confirmed { color: var(--p-green); }
-#notecam-preview .analysis-verdict.uncertain { color: #946114; }
-#notecam-preview .analysis-item-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
-#notecam-preview .analysis-items.compact .analysis-item-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; }
+/* 비전(카메라·이벤트) 화면에서 공용으로 쓰는 유틸리티 */
+.workspace .api-error {
+  color: #c44c43;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.workspace .api-error .button {
+  margin-left: 8px;
+}
+.workspace .admin-note {
+  padding: 10px 12px;
+  margin-bottom: 11px;
+  border-radius: 8px;
+  background: #fff3d8;
+  color: #a56d19;
+  font-size: 12px;
+}
+.workspace .empty-state {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.workspace .panel-subtitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.workspace .save-message:empty {
+  display: none;
+}
+.workspace .save-message {
+  margin: 10px 0;
+  color: var(--green);
+  font-size: 12px;
+}

@@ -1,0 +1,58 @@
+import './Landing.css'
+import laptopHero from '../../assets/notecam-laptop-hero.png'
+
+export default function Landing({ onLogin }) {
+  return (
+    <main className="landing-page">
+      <nav className="landing-nav">
+        <div className="landing-brand">
+          <span>⌂</span>우리집 노트캠
+        </div>
+        <button className="landing-login" onClick={onLogin}>
+          로그인
+        </button>
+      </nav>
+
+      <section className="landing-hero">
+        <div className="landing-copy">
+          <span className="landing-eyebrow">HOME, NOTECAM</span>
+          <h1>
+            집을 비운 순간에도
+            <br />
+            <em>안심</em>은 켜져 있어요.
+          </h1>
+          <p>노트캠이 집 안의 움직임을 감지하고, 중요한 순간을 놓치지 않도록 알려드려요.</p>
+          <button className="landing-cta" onClick={onLogin}>
+            내 카메라 확인하기 <span>→</span>
+          </button>
+        </div>
+        <figure
+          className="landing-visual"
+          aria-label="노트북 화면에 거실 카메라 영상이 표시된 모습"
+        >
+          <img src={laptopHero} alt="노트북 화면에 거실 카메라 영상이 표시된 NoteCam 서비스 예시" />
+          <figcaption>로그인 후 내 카메라 화면과 감지 기록을 확인할 수 있어요.</figcaption>
+        </figure>
+      </section>
+
+      <section className="landing-features">
+        <article>
+          <strong>01</strong>
+          <h2>놓치지 않는 감지</h2>
+          <p>집 안의 움직임을 감지하고 필요한 순간만 알려드려요.</p>
+        </article>
+        <article>
+          <strong>02</strong>
+          <h2>한눈에 보는 기록</h2>
+          <p>감지된 이벤트와 분석 결과를 편리하게 확인하세요.</p>
+        </article>
+        <article>
+          <strong>03</strong>
+          <h2>나만의 안전한 공간</h2>
+          <p>로그인한 사용자만 카메라와 기록에 접근할 수 있어요.</p>
+        </article>
+      </section>
+      <footer className="landing-footer">NoteCam · 우리 집을 기록하는 가장 다정한 방법</footer>
+    </main>
+  )
+}
