@@ -15,9 +15,9 @@ export default function AppLayout({ admin, page, onNavigate, name, onNotificatio
         <nav className="side-nav" aria-label={admin ? '관리자 메뉴' : '페이지 메뉴'}>
           {(admin ? adminMenu : userMenu).map(([id, label]) => <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => onNavigate(id)}>{label}</button>)}
         </nav>
-        <div className="side-bottom">{admin ? '전체 계정과 카메라의 정보를 관리합니다.' : '내 카메라와 이벤트 기록만 표시됩니다.'}</div>
+        <div className="side-bottom">실시간·이벤트는 로그인 토큰 소유자의 비전 데이터를 표시합니다. 역할 선택은 화면 미리보기입니다.</div>
       </aside>
-      <main className="main" key={page}>{children}</main>
+      <main className="main">{children}</main>
     </div>
   </div>
 }

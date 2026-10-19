@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node scripts/check-render.mjs"
+    "check": "node scripts/check-render.mjs",
+    "test": "node --test src/shared/api/request.test.js src/features/live/browserCamera.test.js src/features/live/registerCamera.test.js"
   },
   "dependencies": {
     "react": "^18.3.1",

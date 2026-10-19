@@ -1,24 +1,65 @@
-import { useState } from 'react'
-import { ActivityList, Heading, Panel, Status } from '../../shared/components/UI'
-import { recentMotion } from '../../shared/data/previewData'
+import AnalysisResults from '../../shared/components/AnalysisResults'
+import { useEffect, useState } from 'react'
+import { Panel } from '../../shared/components/UI'
+import { useMotionCamera } from './useMotionCamera'
+import QuestionSettingsDialog from './QuestionSettingsDialog'
 
-export default function LivePage({ admin = false }) {
-  const [camera, setCamera] = useState('all')
-  const entrance = camera === 'entrance'
-  const cameraName = entrance ? '현관' : '거실'
-  const motion = entrance ? recentMotion.filter(item => item.title === '사람 형태 감지') : recentMotion
-  return <section>
-    <Heading title="실시간 보기" description={admin ? '전체 계정의 카메라를 선택해 실시간 화면을 확인해요.' : '내 거실 카메라 화면과 최근 움직임을 확인해요.'}><Status>카메라 연결됨</Status></Heading>
-    <div className="grid-live">
-      <Panel title={cameraName} subtitle="마지막 연결 확인 · 방금" action={admin ? <select className="camera-select" aria-label="카메라 선택" value={camera} onChange={event => setCamera(event.target.value)}><option value="all">전체 카메라</option><option value="living">user01 · 거실</option><option value="entrance">user02 · 현관</option></select> : <span className="muted">화질 자동</span>}>
-        <div className={`scene ${entrance ? 'scene-entrance' : ''}`} role="img" aria-label={`${cameraName} 카메라 영상 미리보기 예시`}>
-          <div className="window-shape" /><div className="curtain" /><div className="sofa" /><div className="table-shape" />
-          <div className="scene-top"><span className="live-pill"><i className="dot" aria-hidden="true" />LIVE</span><span>{cameraName} · 08:42:16</span></div>
-          <span className="scene-preview-label">영상 미리보기 예시</span>
-        </div>
-        <div className="stream-foot"><span>카메라 스트리밍 연결 전 · 예시 화면</span><span>소리 끔</span></div>
-      </Panel>
-      <Panel title="최근 움직임" subtitle={admin ? '전체 계정 · 오늘' : '내 카메라 · 오늘'} action={<span className="muted">{motion.length}건</span>}><ActivityList items={motion} /></Panel>
+export default function LivePage({ request = null, visible = true, onSelectEvent }) {
+  const camera = useMotionCamera(request)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [events, setEvents] = useState([])
+  const [eventsError, setEventsError] = useState('')
+  const [eventsLoading, setEventsLoading] = useState(false)
+
+  useEffect(() => { if (!visible) setSettingsOpen(false) }, [visible])
+
+  useEffect(() => {
+    if (!request || !visible) return
+    const controller = new AbortController()
+    let timer
+    async function load() {
+      if (document.hidden) { timer = setTimeout(load, 10000); return }
+      setEventsLoading(true)
+      try {
+        const data = await request('/api/motion/events?limit=5', { signal: controller.signal })
+        if (!controller.signal.aborted) { setEvents(data); setEventsError('') }
+      } catch (error) { if (!controller.signal.aborted) setEventsError(error.message) }
+      finally { if (!controller.signal.aborted) setEventsLoading(false) }
+      if (!controller.signal.aborted) timer = setTimeout(load, camera.active ? 3000 : 10000)
+    }
+    void load()
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [request, visible, camera.active])
+
+  return <section hidden={!visible} aria-label="실시간 카메라">
+    <div className="live-toolbar" role="group" aria-label="카메라 제어">
+      <button className="button" type="button" disabled={!request} onClick={() => setSettingsOpen(true)}>분석 설정</button>
+      {(camera.starting || camera.stopping) && <span className="muted" role="status">{camera.stopping ? '종료 중…' : '준비 중…'}</span>}
+      <button className="record-control" type="button"
+        aria-label={camera.stopping ? '녹화 종료 중' : camera.starting ? '녹화 준비 취소' : camera.active ? '녹화 중지' : '카메라 녹화'}
+        title={camera.stopping ? '녹화 종료 중' : camera.starting ? '녹화 준비 취소' : camera.active ? '녹화 중지' : '카메라 녹화'}
+        aria-busy={camera.starting || camera.stopping}
+        data-recording={camera.active}
+        disabled={!request || camera.stopping}
+        onClick={camera.active || camera.starting ? camera.stop : camera.start}><span aria-hidden="true" /></button>
     </div>
+    {!request && <p className="admin-note">로그인 후 카메라 녹화를 시작할 수 있습니다.</p>}
+    {camera.error && <p className="api-error" role="alert">{camera.error}</p>}
+    <div className="grid-live live-view">
+      <Panel className="live-camera-panel">
+        <div className="camera-scene">
+          <video ref={camera.videoRef} muted playsInline autoPlay aria-label="브라우저 카메라 영상" />
+          {!camera.device && <div className="camera-placeholder">{camera.stopping ? '카메라를 껐습니다. 서버 정리 중…' : camera.starting ? '카메라를 준비하고 있습니다. 버튼을 다시 누르면 취소됩니다.' : '녹화 버튼을 눌러 시작하세요.'}</div>}
+          {camera.device && <span className="camera-live"><i className="dot" aria-hidden="true" />LIVE</span>}
+        </div>
+      </Panel>
+      <Panel title="최근 움직임" subtitle="로그인한 사용자 · 최근 5건" action={<span className="muted">{eventsLoading ? '조회 중…' : `${events.length}건`}</span>}>
+        {eventsError && <p className="api-error profile-body" role="alert">{eventsError}</p>}
+        <div className="event-list">{events.map(item => <button className="event motion-event" type="button" key={item.id} onClick={() => onSelectEvent?.(item.id)}><div><AnalysisResults questions={item.questions} result={item.result} status={item.analysis_status} compact /><div className="event-time">{new Date(item.detected_at).toLocaleString('ko-KR')}</div></div></button>)}
+          {!events.length && !eventsLoading && <p className="empty-state">표시할 사건이 없습니다.</p>}
+        </div>
+      </Panel>
+    </div>
+    {settingsOpen && visible && <QuestionSettingsDialog request={request} onClose={() => setSettingsOpen(false)} />}
   </section>
 }
