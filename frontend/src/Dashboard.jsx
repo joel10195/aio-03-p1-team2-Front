@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createDashboardApi } from './dashboardApi.js'
+import { createRequest } from './shared/api/request.js'
+import LivePage from './features/live/LivePage'
+import OverviewPage from './features/overview/OverviewPage'
+import EventsPage from './features/events/EventsPage'
+import EventDetailDialog from './features/events/EventDetailDialog'
 import Feedback from './Feedback.jsx'
 import Landing from './Landing.jsx'
+import './shared/styles/reference.css'
+import './shared/styles/global.css'
 import './Dashboard.css'
 
 const date = (value) => value ? new Intl.DateTimeFormat('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : '-'
 
 export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onLogin, onUnauthorized }) {
   const api = useMemo(() => createDashboardApi(apiBaseUrl, accessToken), [apiBaseUrl, accessToken])
+  const visionRequest = useMemo(() => createRequest({ baseUrl: apiBaseUrl, token: accessToken }), [apiBaseUrl, accessToken])
+  const [selectedEventId, setSelectedEventId] = useState(null)
   const [page, setPage] = useState(user.role === 'admin' ? 'admin-overview' : 'live')
   const [profile, setProfile] = useState(null)
   const [events, setEvents] = useState([])
@@ -41,15 +50,21 @@ export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onL
 
   const title = nav.find(([key]) => key === page)?.[1] || '실시간 보기'
   const description = page === 'live' ? (admin ? '전체 계정의 카메라와 최근 움직임을 확인해요.' : '내 카메라와 최근 움직임을 확인해요.') : page === 'profile' ? '내 계정 정보를 확인하고 수정해요.' : '서비스 운영 데이터를 확인해요.'
+  const overviewPage = page === 'status' || page === 'admin-overview'
+  const eventsPage = page === 'events' || page === 'admin-events'
+  const visionPage = page === 'live' || overviewPage || eventsPage
 
   return <div className="dashboard"><div className="dashboard-app">
     <header className="dashboard-top"><div className="dashboard-brand"><span>⌂</span>우리집 노트캠</div><div className="dashboard-user"><span>{admin ? '관리자' : guest ? '방문자' : '일반 사용자'}</span><button onClick={guest ? onLogin : onLogout}>{guest ? '로그인' : '로그아웃'}</button></div></header>
-    <div className="dashboard-layout"><aside className="dashboard-side"><small>{admin ? '어드민' : '서비스'}</small><nav>{nav.map(([key, label]) => <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{label}</button>)}</nav><p>{admin ? '전체 계정과 카메라 정보를 관리합니다.' : '내 카메라와 이벤트 기록만 표시됩니다.'}</p></aside>
-      <main className="dashboard-main">{error && <div className="dashboard-error">{error}</div>}<div className="dashboard-heading"><div><h1>{title}</h1><p>{description}</p></div><span className="dashboard-status"><i />정상 작동 중</span></div>
+    <div className="dashboard-layout"><aside className="dashboard-side"><small>{admin ? '어드민' : '서비스'}</small><nav>{nav.map(([key, label]) => <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => { setSelectedEventId(null); setPage(key) }}>{label}</button>)}</nav><p>{admin ? '전체 계정과 카메라 정보를 관리합니다.' : '내 카메라와 이벤트 기록만 표시됩니다.'}</p></aside>
+      <main className="dashboard-main">{error && <div className="dashboard-error">{error}</div>}{!visionPage && <div className="dashboard-heading"><div><h1>{title}</h1><p>{description}</p></div><span className="dashboard-status"><i />정상 작동 중</span></div>}
         {page === 'profile' && <ProfilePanel api={api} profile={profile} setProfile={setProfile} />}
-        {page === 'live' && <LivePanel events={events} notifications={notifications} />}
-        {(page === 'status' || page === 'admin-overview') && <StatusPanel admin={admin} events={events} users={users} />}
-        {(page === 'events' || page === 'admin-events') && <EventPanel events={events} logs={logs} admin={admin} />}
+        <div id="notecam-preview" className="dashboard-vision" hidden={!visionPage}>
+          <LivePage request={visionRequest} visible={page === 'live'} onSelectEvent={setSelectedEventId} />
+          {overviewPage && <OverviewPage admin={admin} />}
+          {eventsPage && <EventsPage request={visionRequest} onSelectEvent={setSelectedEventId} />}
+          {selectedEventId && <EventDetailDialog key={selectedEventId} request={visionRequest} eventId={selectedEventId} onClose={() => setSelectedEventId(null)} />}
+        </div>
         {page === 'accounts' && <AccountPanel users={users} />}
       </main>
     </div>
