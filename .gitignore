@@ -21,5 +21,12 @@ pnpm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+
+# Local agent/design tooling
+frontend/.agents/
+frontend/.taste-skill/
+frontend/skills-lock.json
+
+.agents
 *.[jJ][pP][gG]
 fronted/.taste-skill/*
