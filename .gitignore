@@ -22,3 +22,10 @@ pnpm-debug.log*
 .idea/
 .vscode/
 
+# Local agent/design tooling
+frontend/.agents/
+frontend/.taste-skill/
+frontend/skills-lock.json
+
+.agents
+

@@ -41,6 +41,7 @@ async function request(path, { token, body } = {}) {
 
 function App() {
   const [session, setSession] = useState(null)
+  const [showLogin, setShowLogin] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
@@ -51,6 +52,7 @@ function App() {
 
   const logout = useCallback(() => {
     setSession(null)
+    setShowLogin(false)
     setPassword('')
     setError('')
     setNotice('')
@@ -151,15 +153,16 @@ function App() {
     }
   }
 
-  if (session) {
+  if (session || !showLogin) {
     return (
       <Dashboard
-        key={`${session.user.id}:${session.user.role}`}
-        accessToken={session.accessToken}
-        user={session.user}
+        key={session ? `${session.user.id}:${session.user.role}` : 'guest'}
+        accessToken={session?.accessToken || ''}
+        user={session?.user || { role: 'guest' }}
         apiBaseUrl={API_URL}
-        onUnauthorized={handleUnauthorized}
-        onLogout={logout}
+        onUnauthorized={session ? handleUnauthorized : undefined}
+        onLogout={session ? logout : undefined}
+        onLogin={() => setShowLogin(true)}
       />
     )
   }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createDashboardApi } from './dashboardApi.js'
 import Feedback from './Feedback.jsx'
+import Landing from './Landing.jsx'
 import './Dashboard.css'
 
 const date = (value) => value ? new Intl.DateTimeFormat('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : '-'
 
-export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onUnauthorized }) {
+export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onLogin, onUnauthorized }) {
   const api = useMemo(() => createDashboardApi(apiBaseUrl, accessToken), [apiBaseUrl, accessToken])
   const [page, setPage] = useState(user.role === 'admin' ? 'admin-overview' : 'live')
   const [profile, setProfile] = useState(null)
@@ -16,6 +17,7 @@ export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onU
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (!accessToken) return undefined
     let cancelled = false
     Promise.all([api.profile(), api.events(), api.notifications()])
       .then(([nextProfile, nextEvents, nextNotifications]) => {
@@ -23,23 +25,25 @@ export default function Dashboard({ accessToken, user, apiBaseUrl, onLogout, onU
       })
       .catch((err) => { if (err.status === 401) onUnauthorized?.(); else if (!cancelled) setError(err.message) })
     return () => { cancelled = true }
-  }, [api, onUnauthorized])
+  }, [api, accessToken, onUnauthorized])
 
   useEffect(() => {
-    if (!user.role.startsWith('admin') && !['admin-overview', 'admin-events', 'accounts'].includes(page)) return
+    if (!accessToken || user.role !== 'admin') return
     Promise.all([api.users(), api.auditLogs()]).then(([usersPage, auditPage]) => { setUsers(usersPage.items || []); setLogs(auditPage.items || []) }).catch(() => {})
-  }, [api, page, user.role])
+  }, [api, accessToken, page, user.role])
 
   const admin = user.role === 'admin'
-  const nav = admin ? [['profile', '나의 프로필'], ['live', '실시간 보기'], ['admin-overview', '운영현황'], ['admin-events', '이벤트 로그'], ['feedback', '고객 피드백 관리'], ['accounts', '계정 관리']] : [['profile', '나의 프로필'], ['live', '실시간 보기'], ['status', '운영현황'], ['events', '이벤트 로그'], ['feedback', '고객 피드백']]
+  const guest = !accessToken
+  const nav = admin ? [['profile', '나의 프로필'], ['live', '실시간 보기'], ['admin-overview', '운영현황'], ['admin-events', '이벤트 로그'], ['feedback', '고객 피드백 관리'], ['accounts', '계정 관리']] : guest ? [['live', '실시간 보기']] : [['profile', '나의 프로필'], ['live', '실시간 보기'], ['status', '운영현황'], ['events', '이벤트 로그'], ['feedback', '고객 피드백']]
 
+  if (guest) return <Landing onLogin={onLogin} />
   if (page === 'feedback') return <Feedback accessToken={accessToken} user={user} apiBaseUrl={apiBaseUrl} onUnauthorized={onUnauthorized} onLogout={onLogout} />
 
   const title = nav.find(([key]) => key === page)?.[1] || '실시간 보기'
   const description = page === 'live' ? (admin ? '전체 계정의 카메라와 최근 움직임을 확인해요.' : '내 카메라와 최근 움직임을 확인해요.') : page === 'profile' ? '내 계정 정보를 확인하고 수정해요.' : '서비스 운영 데이터를 확인해요.'
 
   return <div className="dashboard"><div className="dashboard-app">
-    <header className="dashboard-top"><div className="dashboard-brand"><span>⌂</span>우리집 노트캠</div><div className="dashboard-user"><span>{admin ? '관리자' : '일반 사용자'}</span><button onClick={onLogout}>로그아웃</button></div></header>
+    <header className="dashboard-top"><div className="dashboard-brand"><span>⌂</span>우리집 노트캠</div><div className="dashboard-user"><span>{admin ? '관리자' : guest ? '방문자' : '일반 사용자'}</span><button onClick={guest ? onLogin : onLogout}>{guest ? '로그인' : '로그아웃'}</button></div></header>
     <div className="dashboard-layout"><aside className="dashboard-side"><small>{admin ? '어드민' : '서비스'}</small><nav>{nav.map(([key, label]) => <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{label}</button>)}</nav><p>{admin ? '전체 계정과 카메라 정보를 관리합니다.' : '내 카메라와 이벤트 기록만 표시됩니다.'}</p></aside>
       <main className="dashboard-main">{error && <div className="dashboard-error">{error}</div>}<div className="dashboard-heading"><div><h1>{title}</h1><p>{description}</p></div><span className="dashboard-status"><i />정상 작동 중</span></div>
         {page === 'profile' && <ProfilePanel api={api} profile={profile} setProfile={setProfile} />}
