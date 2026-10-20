@@ -1,15 +1,19 @@
 import './Landing.css'
 import laptopHero from '../../assets/notecam-laptop-hero.png'
 
-export default function Landing({ onLogin }) {
+export default function Landing({ onLogin, onLogout, onHome, isAuthenticated = false }) {
   return (
     <main className="landing-page">
       <nav className="landing-nav">
-        <div className="landing-brand">
-          <span>⌂</span>우리집 노트캠
-        </div>
-        <button className="landing-login" onClick={onLogin}>
-          로그인
+        <button type="button" className="landing-brand" aria-label="홈으로 이동" onClick={onHome}>
+          <span aria-hidden="true">⌂</span>우리집 노트캠
+        </button>
+        <button
+          type="button"
+          className="landing-login"
+          onClick={isAuthenticated ? onLogout : onLogin}
+        >
+          {isAuthenticated ? '로그아웃' : '로그인'}
         </button>
       </nav>
 
@@ -22,8 +26,8 @@ export default function Landing({ onLogin }) {
             <em>안심</em>은 켜져 있어요.
           </h1>
           <p>노트캠이 집 안의 움직임을 감지하고, 중요한 순간을 놓치지 않도록 알려드려요.</p>
-          <button className="landing-cta" onClick={onLogin}>
-            내 카메라 확인하기 <span>→</span>
+          <button type="button" className="landing-cta" onClick={onLogin}>
+            {isAuthenticated ? '서비스 화면으로 돌아가기' : '내 카메라 확인하기'} <span>→</span>
           </button>
         </div>
         <figure

@@ -15,7 +15,7 @@ import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
 import { getDefaultPage } from './navigation.js'
 
-function AuthenticatedApp({ session, onLogout, onUnauthorized }) {
+function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   const [page, setPage] = useState(() => getDefaultPage(session.user.role))
   const [busy, setBusy] = useState(false)
   const [selectedEventId, setSelectedEventId] = useState(null)
@@ -68,6 +68,7 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized }) {
       page={page}
       onNavigate={navigate}
       onLogout={onLogout}
+      onHome={onHome}
       busy={busy}
     >
       {/* 녹화가 페이지 이동에도 유지되도록 LivePage는 언마운트하지 않고 숨김 처리합니다. */}
@@ -93,6 +94,32 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized }) {
 
 export default function App() {
   const auth = useAuth()
+  const [showHome, setShowHome] = useState(false)
+
+  function goHome() {
+    if (!auth.session) {
+      auth.switchMode('login')
+      auth.setShowLogin(false)
+    }
+    setShowHome(true)
+    window.scrollTo?.(0, 0)
+  }
+
+  function enterService() {
+    setShowHome(false)
+    if (!auth.session) auth.setShowLogin(true)
+    window.scrollTo?.(0, 0)
+  }
+
+  if (showHome)
+    return (
+      <Landing
+        onLogin={enterService}
+        onLogout={auth.logout}
+        onHome={goHome}
+        isAuthenticated={Boolean(auth.session)}
+      />
+    )
   if (auth.session)
     return (
       <AuthenticatedApp
@@ -100,8 +127,9 @@ export default function App() {
         session={auth.session}
         onLogout={auth.logout}
         onUnauthorized={auth.handleUnauthorized}
+        onHome={goHome}
       />
     )
-  if (auth.showLogin) return <AuthPage auth={auth} />
-  return <Landing onLogin={() => auth.setShowLogin(true)} />
+  if (auth.showLogin) return <AuthPage auth={auth} onHome={goHome} />
+  return <Landing onLogin={enterService} onHome={goHome} />
 }

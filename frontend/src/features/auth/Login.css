@@ -29,13 +29,6 @@ body {
   box-shadow: 0 16px 48px rgb(30 60 40 / 7%);
 }
 
-.login-brand {
-  margin-bottom: 32px;
-  color: #39744d;
-  font-size: 25px;
-  font-weight: 800;
-}
-
 .login-card h1 {
   margin: 0 0 10px;
   font-size: 28px;
@@ -87,6 +80,29 @@ body {
 
 .login-card button:hover:not(:disabled) {
   background: #2c5e3d;
+}
+
+.login-card button.login-brand {
+  display: block;
+  width: auto;
+  min-height: 0;
+  margin: 0 0 32px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #39744d;
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.login-card button.login-brand:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.login-card button.login-brand:focus-visible {
+  outline: 3px solid #d6eadb;
+  outline-offset: 2px;
 }
 
 .login-card button:disabled {
