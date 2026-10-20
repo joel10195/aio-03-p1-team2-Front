@@ -83,7 +83,16 @@ function AuthenticatedApp({
       break
     case 'status':
     case 'admin-overview':
-      content = <OverviewPage {...props} onNavigate={navigate} />
+      // [UI-OV01] 기능·역할: 운영현황에 공통 알림·사건 상세 연결. 수행 이유: 알림 구독과 읽음 상태를 중복 생성하지 않고 재사용합니다.
+      content = (
+        <OverviewPage
+          {...props}
+          onNavigate={navigate}
+          notifications={notifications}
+          onSelectNotification={selectNotification}
+          onSelectEvent={selectEvent}
+        />
+      )
       break
     case 'events':
     case 'admin-events':

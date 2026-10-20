@@ -6,6 +6,7 @@ import { useApiResource } from '../../shared/hooks/useApiResource.js'
 import { formatDate } from '../../shared/utils/formatDate.js'
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../feedback/constants.js'
 import { createAdminOverviewApi } from './overviewApi.js'
+import UserOverview from './UserOverview.jsx'
 import './overview.css'
 
 const STATUS_KEYS = ['pending', 'in_progress', 'resolved']
@@ -178,17 +179,23 @@ function AdminOverview({ client, onUnauthorized, onNavigate }) {
   )
 }
 
-export default function OverviewPage({ client, user, onUnauthorized, onNavigate }) {
+export default function OverviewPage({
+  client,
+  user,
+  onUnauthorized,
+  onNavigate,
+  ...userOverviewProps
+}) {
   if (user.role === 'admin')
     return <AdminOverview client={client} onUnauthorized={onUnauthorized} onNavigate={onNavigate} />
 
+  // [UI-OV01] 기능·역할: 일반 사용자 운영현황 분리. 수행 이유: 기존 관리자 통계와 권한을 보존하면서 본인 기록을 표시합니다.
   return (
-    <>
-      <PageHeading title="운영현황" description="서비스 운영 정보를 확인해요." />
-      <section className="dashboard-panel notice-panel">
-        <h2>서비스 통계</h2>
-        <p>카메라 및 AI 분석 통계는 준비 중입니다.</p>
-      </section>
-    </>
+    <UserOverview
+      client={client}
+      onUnauthorized={onUnauthorized}
+      onNavigate={onNavigate}
+      {...userOverviewProps}
+    />
   )
 }
