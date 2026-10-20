@@ -52,9 +52,18 @@ let motionEvents = []
 let notices = [],
   notificationStreams = [],
   questionSettings
+let discordConnection, discordReady
 const sessionStorage = new Map()
 const avatarStorage = new Map()
 globalThis.window = {
+  location: { href: 'http://127.0.0.1:5174/', pathname: '/', assign() {} },
+  history: {
+    replaceState(_state, _title, url) {
+      const next = new URL(url, window.location.href)
+      window.location.href = next.href
+      window.location.pathname = next.pathname
+    },
+  },
   confirm: () => true,
   sessionStorage: {
     getItem: (key) => sessionStorage.get(key) ?? null,
@@ -88,6 +97,9 @@ function mockApi(role = 'user') {
     },
   ]
   notificationStreams = []
+  discordReady = true
+  discordConnection = { linked: false, auth_ready: true, bot_ready: true }
+  window.history.replaceState(null, '', '/')
   questionSettings = {
     questions: [{ id: '11111111-1111-4111-8111-111111111111', question: '움직임이 있나요?' }],
     notify_on_uncertain: false,
@@ -101,6 +113,7 @@ function mockApi(role = 'user') {
     const custom = overrides[`${method} ${path}`]
     if (custom) return custom(options, parsed)
     const body = options.body ? JSON.parse(options.body) : null
+    if (path === '/api/discord/config') return Response.json({ auth_ready: discordReady })
     if (path === '/api/auth/login')
       return Response.json({
         access_token: 'test-token',
@@ -111,6 +124,10 @@ function mockApi(role = 'user') {
       return Response.json({ user_id: user.id, email_confirmation_required: true }, { status: 201 })
     if (path === '/api/auth/me') return Response.json({ id: user.id, role: currentRole })
     assert.equal(options.headers.Authorization, 'Bearer test-token')
+    if (path === '/api/discord/connection') {
+      if (method === 'PATCH') discordConnection = { ...discordConnection, ...body }
+      return Response.json(discordConnection)
+    }
     if (path === '/api/users/me') {
       if (method === 'PATCH') account = { ...account, ...body }
       return Response.json(account)
@@ -655,7 +672,7 @@ for (const status of [401, 403]) {
   assert.ok(screen(view).includes('로그인이 만료되었습니다'))
   assert.deepEqual(
     calls.map((call) => call.path),
-    ['/api/auth/me'],
+    ['/api/auth/me', '/api/discord/config'],
   )
   await unmount(view)
 }
@@ -1068,6 +1085,131 @@ for (const item of previewItems)
 await unmount(view)
 console.log(
   'PASS one preview per event, verdict counts and summary priority, failed state and full question/answer details',
+)
+
+// Actual App composition: both auth methods share pending state, and OAuth uses the existing session boundary.
+mockApi()
+view = await mount()
+await click(view, '로그인')
+assert.equal(findButton(view, 'Discord로 로그인').props.disabled, false)
+let resolveDiscord
+overrides['POST /api/discord/start'] = () =>
+  new Promise((resolve) => {
+    resolveDiscord = resolve
+  })
+await click(view, 'Discord로 로그인')
+assert.equal(findButton(view, '로그인').props.disabled, true)
+assert.equal(findButton(view, '회원가입').props.disabled, true)
+await submit(view)
+assert.ok(!calls.some((call) => call.path === '/api/auth/login'))
+await act(async () =>
+  resolveDiscord(Response.json({ detail: '인증 설정 확인 필요' }, { status: 503 })),
+)
+assert.ok(screen(view).includes('인증 설정 확인 필요'))
+assert.equal(findButton(view, '로그인').props.disabled, false)
+let resolvePassword
+overrides['POST /api/auth/login'] = () =>
+  new Promise((resolve) => {
+    resolvePassword = resolve
+  })
+await act(async () => {
+  void view.root.findByType('form').props.onSubmit({ preventDefault() {} })
+})
+assert.equal(findButton(view, 'Discord로 로그인').props.disabled, true)
+await act(async () =>
+  resolvePassword(Response.json({ detail: '잘못된 비밀번호' }, { status: 401 })),
+)
+await unmount(view)
+
+mockApi()
+discordReady = false
+view = await mount()
+await click(view, '로그인')
+assert.equal(findButton(view, 'Discord로 로그인').props.disabled, true)
+assert.ok(screen(view).includes('Discord 로그인은 준비 중'))
+await unmount(view)
+
+const oauthKey = 'notecam:discord:oauth:http://127.0.0.1:8000'
+for (const intent of ['login', 'link']) {
+  mockApi()
+  if (intent === 'link')
+    sessionStorage.set(
+      sessionKey,
+      JSON.stringify({ accessToken: 'test-token', expiresAt: Date.now() + 60000 }),
+    )
+  sessionStorage.set(
+    oauthKey,
+    JSON.stringify({ flow_id: 'x'.repeat(43), intent, expiresAt: Date.now() + 60000 }),
+  )
+  window.history.replaceState(null, '', '/auth/discord/callback?code=secret-code')
+  overrides['POST /api/discord/complete'] = (options) => {
+    assert.equal(options.headers.Authorization, intent === 'link' ? 'Bearer test-token' : undefined)
+    return Response.json({
+      intent,
+      user_id: user.id,
+      tokens: { access_token: 'test-token', expires_in: 3600 },
+    })
+  }
+  view = await mount()
+  assert.equal(calls.filter((call) => call.path === '/api/discord/complete').length, 1)
+  assert.equal(window.location.pathname, '/')
+  assert.equal(JSON.parse(sessionStorage.get(sessionKey)).accessToken, 'test-token')
+  assert.ok(!sessionStorage.get(oauthKey))
+  if (intent === 'login') await click(view, '나의 프로필')
+  assert.ok(screen(view).includes('Discord 알림'))
+  assert.ok(screen(view).includes('Discord 연결'))
+  assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
+  await unmount(view)
+}
+mockApi()
+sessionStorage.set(
+  oauthKey,
+  JSON.stringify({ flow_id: 'x'.repeat(43), intent: 'login', expiresAt: Date.now() + 60000 }),
+)
+window.history.replaceState(null, '', '/auth/discord/callback?code=secret-code')
+overrides['POST /api/discord/complete'] = () =>
+  Response.json({
+    intent: 'login',
+    user_id: 'wrong-user',
+    tokens: { access_token: 'test-token', expires_in: 3600 },
+  })
+view = await mount()
+assert.ok(screen(view).includes('계정 권한을 확인하지 못했습니다'))
+assert.ok(!sessionStorage.get(sessionKey))
+await click(view, '돌아가기')
+assert.ok(findButton(view, 'Discord로 로그인'))
+await unmount(view)
+console.log(
+  'PASS Discord login/profile placement, auth interlock, disabled setup, OAuth login/link session validation and return path',
+)
+
+mockApi()
+seedSession()
+sessionStorage.set(
+  oauthKey,
+  JSON.stringify({ flow_id: 'x'.repeat(43), intent: 'link', expiresAt: Date.now() + 60000 }),
+)
+window.history.replaceState(null, '', '/auth/discord/callback?error=access_denied')
+view = await mount()
+assert.ok(screen(view).includes('인증이 취소'))
+assert.ok(
+  sessionStorage.has(sessionKey),
+  'Cancelling Discord linking must preserve the email session',
+)
+await click(view, '돌아가기')
+assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
+assert.ok(!calls.some((call) => call.path === '/api/discord/complete'))
+await unmount(view)
+
+mockApi()
+window.history.replaceState(null, '', '/?event=' + 'b'.repeat(32) + '_e000001')
+view = await mount()
+assert.ok(view.root.findByProps({ id: 'login-email' }))
+await submit(view)
+assert.ok(screen(view).includes('사건 상세'), 'A Discord DM event link must open after signing in')
+await unmount(view)
+console.log(
+  'PASS cancelled linking preserves the current login and DM event links resume after login',
 )
 
 const request = createApiClient('http://127.0.0.1:8000/', 'test-token')

@@ -1,4 +1,4 @@
-export default function AuthForm({ auth }) {
+export default function AuthForm({ auth, disabled = false }) {
   const {
     mode,
     busy,
@@ -14,7 +14,13 @@ export default function AuthForm({ auth }) {
     handleRegister,
   } = auth
   return (
-    <form onSubmit={mode === 'login' ? handleLogin : handleRegister} aria-busy={busy}>
+    <form
+      onSubmit={(event) => {
+        if (disabled) event.preventDefault()
+        else (mode === 'login' ? handleLogin : handleRegister)(event)
+      }}
+      aria-busy={busy || disabled}
+    >
       <label htmlFor="login-email">이메일</label>
       <input
         id="login-email"
@@ -23,7 +29,7 @@ export default function AuthForm({ auth }) {
         placeholder="이메일을 입력하세요"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
-        disabled={busy}
+        disabled={busy || disabled}
         required
       />
 
@@ -35,7 +41,7 @@ export default function AuthForm({ auth }) {
         placeholder="비밀번호를 입력하세요"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        disabled={busy}
+        disabled={busy || disabled}
         required
       />
 
@@ -49,7 +55,7 @@ export default function AuthForm({ auth }) {
             placeholder="비밀번호를 다시 입력하세요"
             value={passwordConfirm}
             onChange={(event) => setPasswordConfirm(event.target.value)}
-            disabled={busy}
+            disabled={busy || disabled}
             required
           />
         </>
@@ -67,7 +73,7 @@ export default function AuthForm({ auth }) {
         </p>
       )}
 
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={busy || disabled}>
         {busy
           ? mode === 'login'
             ? '로그인 중…'

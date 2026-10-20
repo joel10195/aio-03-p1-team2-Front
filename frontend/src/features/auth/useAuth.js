@@ -119,6 +119,24 @@ export function useAuth() {
     setPasswordConfirm('')
   }
 
+  const acceptSession = useCallback(async (tokens, expectedUserId) => {
+    const receivedAt = Date.now()
+    if (!tokens?.access_token) throw new Error('로그인 토큰을 받지 못했습니다.')
+    const user = await api.me(tokens.access_token)
+    if (
+      !user?.id ||
+      !['user', 'admin'].includes(user.role) ||
+      (expectedUserId && user.id !== expectedUserId)
+    ) {
+      throw new Error('계정 권한을 확인하지 못했습니다.')
+    }
+    const expiry = saveSession(API_BASE_URL, tokens, receivedAt)
+    if (!expiry) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.')
+    setPassword('')
+    setExpiresAt(expiry)
+    setSession({ accessToken: tokens.access_token, user })
+  }, [])
+
   async function handleLogin(event) {
     event.preventDefault()
     if (busy) return
@@ -127,27 +145,8 @@ export function useAuth() {
     setError('')
 
     try {
-      // 1. 이메일과 비밀번호로 로그인
       const tokens = await api.login(email.trim(), password)
-      const receivedAt = Date.now()
-
-      if (!tokens?.access_token) {
-        throw new Error('로그인 토큰을 받지 못했습니다.')
-      }
-
-      // 2. 서버에서 사용자 ID와 권한 확인
-      const user = await api.me(tokens.access_token)
-
-      if (!user?.id || !['user', 'admin'].includes(user.role)) {
-        throw new Error('계정 권한을 확인하지 못했습니다.')
-      }
-
-      setPassword('')
-      setExpiresAt(saveSession(API_BASE_URL, tokens, receivedAt))
-      setSession({
-        accessToken: tokens.access_token,
-        user,
-      })
+      await acceptSession(tokens)
     } catch (err) {
       const networkError =
         err instanceof TypeError || err.name === 'TimeoutError' || err.name === 'AbortError'
@@ -218,6 +217,7 @@ export function useAuth() {
     handleUnauthorized,
     switchMode,
     handleLogin,
+    acceptSession,
     handleRegister,
   }
 }
