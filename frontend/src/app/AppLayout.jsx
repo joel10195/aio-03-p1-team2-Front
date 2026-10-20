@@ -1,10 +1,13 @@
 import { getNavigation } from './navigation.js'
 import logoHorizontal from '../assets/logo-horizontal.png'
+import ProfileShortcut from '../features/profile/ProfileShortcut.jsx'
 import './AppLayout.css'
 import '../shared/styles/controls.css'
 
 export default function AppLayout({
   user,
+  profile,
+  avatarId,
   page,
   onNavigate,
   onLogout,
@@ -29,7 +32,12 @@ export default function AppLayout({
           </button>
           <div className="dashboard-user">
             {headerActions}
-            <span>{admin ? '관리자' : '일반 사용자'}</span>
+            <ProfileShortcut
+              profile={profile}
+              avatarId={avatarId}
+              onClick={() => onNavigate('profile')}
+              disabled={busy}
+            />
             <button type="button" disabled={busy} onClick={onLogout}>
               로그아웃
             </button>

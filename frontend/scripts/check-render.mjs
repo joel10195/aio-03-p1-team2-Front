@@ -53,12 +53,18 @@ let notices = [],
   notificationStreams = [],
   questionSettings
 const sessionStorage = new Map()
+const avatarStorage = new Map()
 globalThis.window = {
   confirm: () => true,
   sessionStorage: {
     getItem: (key) => sessionStorage.get(key) ?? null,
     setItem: (key, value) => sessionStorage.set(key, value),
     removeItem: (key) => sessionStorage.delete(key),
+  },
+  localStorage: {
+    getItem: (key) => avatarStorage.get(key) ?? null,
+    setItem: (key, value) => avatarStorage.set(key, value),
+    removeItem: (key) => avatarStorage.delete(key),
   },
 }
 globalThis.document = { hidden: false }
@@ -248,6 +254,8 @@ async function login(role = 'user', initialEvents = []) {
 
 let view = await login()
 assert.ok(screen(view).includes('실시간 보기'))
+assert.ok(screen(view).includes('회원'))
+assert.equal(view.root.findAllByProps({ 'aria-label': '나의 프로필로 이동' }).length, 1)
 assert.ok(screen(view).includes('녹화 버튼을 눌러 시작하세요.'))
 assert.ok(screen(view).includes('최근 움직임'))
 await click(view, '알림')
@@ -301,13 +309,36 @@ assert.equal(feedback.length, 1)
 await change(view, { 'aria-label': '유형 필터' }, 'false_negative')
 assert.ok(screen(view).includes('조건에 맞는 피드백이 없어요'))
 await click(view, '나의 프로필')
-assert.ok(
-  view.root.findAllByType('input').some((node) => node.props.value === user.email),
-  'Can navigate directly out of feedback',
+assert.ok(screen(view).includes(user.email), 'Profile summary shows the account email')
+assert.ok(screen(view).includes('가입일'))
+assert.equal(view.root.findAllByProps({ className: 'profile-avatar-option' }).length, 4)
+assert.equal(
+  view.root.findByProps({ 'aria-label': '부엉이 아바타 선택' }).props['aria-pressed'],
+  true,
 )
-await act(async () =>
-  view.root.findAllByType('input')[1].props.onChange({ target: { value: '변경 이름' } }),
+await act(async () => view.root.findByProps({ 'aria-label': '토끼 아바타 선택' }).props.onClick())
+assert.equal(avatarStorage.get(`notecam:profile-avatar:${user.id}`), 'rabbit')
+const selectedAvatarSrc = view.root
+  .findByProps({ 'aria-label': '토끼 아바타 선택' })
+  .findByType('img').props.src
+assert.equal(
+  view.root.findByProps({ className: 'profile-shortcut-avatar' }).props.src,
+  selectedAvatarSrc,
 )
+await click(view, '고객 피드백')
+await click(view, '나의 프로필')
+assert.equal(
+  view.root.findByProps({ 'aria-label': '토끼 아바타 선택' }).props['aria-pressed'],
+  true,
+)
+assert.equal(view.root.findAllByProps({ id: 'profile-nickname' }).length, 0)
+await act(async () => view.root.findByProps({ 'aria-label': '닉네임 수정' }).props.onClick())
+await change(view, { id: 'profile-nickname' }, '취소할 이름')
+await act(async () => view.root.findByProps({ className: 'profile-edit-cancel' }).props.onClick())
+assert.equal(view.root.findAllByProps({ id: 'profile-nickname' }).length, 0)
+assert.equal(account.display_name, '회원')
+await act(async () => view.root.findByProps({ 'aria-label': '닉네임 수정' }).props.onClick())
+await change(view, { id: 'profile-nickname' }, '변경 이름')
 overrides['PATCH /api/users/me'] = () =>
   Response.json({ detail: [{ msg: '저장 검증 오류' }] }, { status: 422 })
 await submit(view)
@@ -315,11 +346,30 @@ assert.ok(screen(view).includes('저장 검증 오류'))
 delete overrides['PATCH /api/users/me']
 await submit(view)
 assert.equal(account.display_name, '변경 이름')
+assert.ok(screen(view).includes('변경 이름'))
+assert.equal(
+  view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).findByType('span').props.children,
+  '변경 이름',
+)
+assert.equal(view.root.findAllByProps({ id: 'profile-nickname' }).length, 0)
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('닉네임: 변경 이름'))
 assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
 await click(view, '이벤트 로그')
 assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
+await act(async () => view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).props.onClick())
+assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
+await clickHome(view)
+assert.equal(
+  view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).findByType('span').props.children,
+  '변경 이름',
+)
+assert.equal(
+  view.root.findByProps({ className: 'profile-shortcut-avatar' }).props.src,
+  selectedAvatarSrc,
+)
+await act(async () => view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).props.onClick())
+assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
 await click(view, '로그아웃')
 assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)
@@ -329,6 +379,10 @@ console.log(
 
 view = await login('admin')
 assert.ok(screen(view).includes('41명'), 'Overview uses the API total')
+assert.equal(
+  view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).findByType('span').props.children,
+  '회원',
+)
 await click(view, '계정 관리')
 assert.ok(screen(view).includes(user.email))
 await change(view, { 'aria-label': `${user.email} 상태` }, 'inactive')
@@ -426,6 +480,13 @@ const loginCount = calls.filter((call) => call.path === '/api/auth/login').lengt
 await clickHome(view)
 assert.ok(screen(view).includes('서비스 화면으로 돌아가기'))
 assert.ok(findButton(view, '로그아웃'))
+assert.equal(
+  view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).findByType('span').props.children,
+  '회원',
+)
+await act(async () => view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).props.onClick())
+assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
+await clickHome(view)
 await act(async () => view.root.findByProps({ className: 'landing-cta' }).props.onClick())
 assert.equal(view.root.findByProps({ 'aria-label': '실시간 카메라' }).props.hidden, false)
 assert.equal(findButton(view, '실시간 보기').props['aria-current'], 'page')
@@ -437,25 +498,29 @@ assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)
 console.log('PASS NoteCam home button, authenticated home round trip and landing logout')
 
-view = await login()
+mockApi()
 let pendingSignal
 let finishProfile
-// A late response after navigation must not update a different page.
+// Header profile data remains active across pages, then aborts on logout.
 overrides['GET /api/users/me'] = (options) => {
   pendingSignal = options.signal
   return new Promise((resolve) => {
     finishProfile = resolve
   })
 }
-await click(view, '나의 프로필')
-// [UI-03] 기능·역할: 이전 프로필 요청 취소 검사 유지. 수행 이유: 다음 피드백 화면의 새 프로필 조회까지 지연시키지 않도록 합니다.
-delete overrides['GET /api/users/me']
+view = await mount()
+await click(view, '로그인')
+await change(view, { id: 'login-email' }, user.email)
+await change(view, { id: 'login-password' }, 'password-for-test')
+await submit(view)
 await click(view, '고객 피드백')
+assert.equal(pendingSignal.aborted, false)
+await click(view, '로그아웃')
 assert.equal(pendingSignal.aborted, true)
 await act(async () => finishProfile(Response.json(user)))
-assert.ok(screen(view).includes('첫 의견'))
+assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)
-console.log('PASS cancellation on page navigation')
+console.log('PASS shared profile request stays active across pages and cancels on logout')
 
 const sessionKey = 'notecam:session:v1:http://127.0.0.1:8000'
 const seedSession = () =>
