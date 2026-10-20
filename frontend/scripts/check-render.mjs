@@ -49,6 +49,9 @@ let feedback = []
 let account = { ...user }
 let currentRole = 'user'
 let motionEvents = []
+// [UI-OV06] 기능·역할: 본인 운영현황 API 모의 응답. 수행 이유: 실제 서버를 변경하지 않고 실행·카메라·최근 20건 범위를 검사합니다.
+let overviewRuns = [],
+  overviewCameras = []
 let notices = [],
   notificationStreams = [],
   questionSettings
@@ -77,6 +80,8 @@ function mockApi(role = 'user') {
   account = { ...user }
   currentRole = role
   motionEvents = []
+  overviewRuns = []
+  overviewCameras = []
   notices = [
     {
       id: 1,
@@ -115,7 +120,13 @@ function mockApi(role = 'user') {
       if (method === 'PATCH') account = { ...account, ...body }
       return Response.json(account)
     }
-    if (path === '/api/motion/events') return Response.json(motionEvents)
+    if (path === '/api/motion/events')
+      return Response.json(motionEvents.slice(0, Number(parsed.searchParams.get('limit') || 20)))
+    if (path === '/api/motion/runs')
+      return Response.json(overviewRuns.slice(0, Number(parsed.searchParams.get('limit') || 20)))
+    if (path === '/api/motion/cameras') return Response.json(overviewCameras)
+    if (/^\/api\/motion\/runs\/[^/]+$/.test(path))
+      return Response.json(overviewRuns.find((run) => run.id === path.split('/').at(-1)))
     if (path === '/api/motion/questions') {
       if (method === 'PUT') questionSettings = body
       return Response.json(questionSettings)
@@ -265,7 +276,9 @@ await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '알림')
 await click(view, '운영현황')
-assert.ok(screen(view).includes('카메라 및 AI 분석 통계는 준비 중입니다.'))
+assert.ok(screen(view).includes('녹화 이력 없음'))
+assert.ok(screen(view).includes('최근 분석 처리 현황'))
+assert.ok(!screen(view).includes('현재 분석 기준'))
 assert.equal(calls.filter((call) => call.path.startsWith('/api/admin/')).length, 0)
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('첫 의견'))
@@ -1015,6 +1028,252 @@ await unmount(view)
 console.log(
   'PASS admin camera pagination/owner filter, other-user events/photos/analysis history and authorization errors',
 )
+
+// [UI-OV06] 기능·역할: 운영현황 실사용 흐름·집계·부분 오류 검사. 수행 이유: 예시 수치 없이 본인 API와 공통 알림만 사용하는지 확인합니다.
+const overviewRunId = '6'.repeat(32)
+const overviewCameraId = '66666666-6666-4666-8666-666666666666'
+const overviewQuestionId = '77777777-7777-4777-8777-777777777777'
+const overviewNow = Date.now()
+const overviewEvents = Array.from({ length: 21 }, (_, index) => ({
+  id: overviewRunId + `_e${String(index + 1).padStart(6, '0')}`,
+  run_id: overviewRunId,
+  detected_at: new Date(overviewNow - (index + 3) * 60000).toISOString(),
+  capture_state: index === 4 ? 'collecting' : index === 3 ? 'interrupted' : 'closed',
+  questions: [{ id: overviewQuestionId, question: '운영현황 상세 질문' }],
+  analysis_status:
+    index === 20
+      ? 'failed'
+      : ['succeeded', 'succeeded', 'failed', 'interrupted', 'collecting', 'waiting', 'running'][
+          index
+        ] || 'succeeded',
+  result:
+    index === 1
+      ? {
+          items: [
+            {
+              question_id: overviewQuestionId,
+              verdict: 'uncertain',
+              summary: '운영현황 판단 어려움 설명',
+            },
+            {
+              question_id: '88888888-8888-4888-8888-888888888888',
+              verdict: 'uncertain',
+              summary: '같은 사건의 두 번째 판단 어려움',
+            },
+          ],
+        }
+      : index === 0 || (index > 6 && index < 20)
+        ? {
+            items: [
+              {
+                question_id: overviewQuestionId,
+                verdict: index === 7 ? 'not_confirmed' : 'confirmed',
+                summary: `운영현황 기록 ${index + 1}`,
+              },
+            ],
+          }
+        : null,
+}))
+view = await login('user', overviewEvents)
+overviewRuns = [
+  {
+    id: overviewRunId,
+    camera_id: overviewCameraId,
+    status: 'starting',
+    requested_at: user.created_at,
+    started_at: user.created_at,
+    finished_at: null,
+  },
+]
+overviewCameras = [{ id: overviewCameraId, name: '내 거실 카메라' }]
+overrides[`GET /api/motion/runs/${overviewRunId}`] = () =>
+  Response.json({ ...overviewRuns[0], status: 'running' })
+feedback = Array.from({ length: 25 }, (_, index) => ({
+  ...firstFeedback,
+  id: index + 1,
+  status: index < 23 ? 'pending' : 'resolved',
+}))
+notices = Array.from({ length: 6 }, (_, index) => ({
+  id: index + 10,
+  event_id: overviewEvents[0].id,
+  message: `운영현황 알림 ${index + 1}`,
+  verdict: 'confirmed',
+  created_at: user.created_at,
+  read: ![0, 1, 5].includes(index),
+}))
+const overviewStreamsBefore = calls.filter(
+  (call) => call.path === '/api/notifications/stream',
+).length
+await click(view, '운영현황')
+await click(view, '운영현황 새로고침')
+const overviewRoot = () => view.root.findByProps({ className: 'user-overview' })
+const overviewCardText = (label) => text(overviewRoot().findByProps({ 'aria-label': label }))
+assert.ok(overviewCardText('최근 녹화 실행 상태').includes('촬영 중'))
+assert.ok(overviewCardText('최근 녹화 실행 상태').includes('내 거실 카메라'))
+assert.ok(overviewCardText('마지막 움직임').includes('3분 전'))
+assert.ok(
+  overviewCardText('확인이 필요한 기록').includes('3건'),
+  'Count each uncertain event once and exclude the 21st event',
+)
+assert.ok(
+  overviewCardText('처리 대기 내 피드백').includes('23건'),
+  'Use total, not the one returned feedback row',
+)
+assert.deepEqual(
+  overviewRoot()
+    .findByProps({ className: 'user-overview-status-legend' })
+    .findAllByType('strong')
+    .map(text),
+  ['15건', '1건', '1건', '1건', '1건', '1건'],
+)
+assert.ok(text(overviewRoot()).includes('최근 20건 기준'))
+assert.ok(
+  text(overviewRoot()).includes('최근 5건 중 미확인 2건'),
+  'Unread count must match only the five displayed notifications',
+)
+assert.equal(
+  overviewRoot()
+    .findByProps({ 'aria-labelledby': 'user-overview-events-title' })
+    .findAllByType('li').length,
+  5,
+)
+assert.equal(
+  overviewRoot()
+    .findByProps({ 'aria-labelledby': 'user-overview-notifications-title' })
+    .findAllByType('li').length,
+  5,
+)
+assert.equal(
+  calls.filter((call) => call.path === '/api/notifications/stream').length,
+  overviewStreamsBefore,
+)
+assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
+assert.ok(!calls.some((call) => call.path === '/api/motion/questions'))
+assert.ok(
+  calls.some(
+    (call) =>
+      call.path === '/api/feedback' &&
+      call.query.get('status') === 'pending' &&
+      call.query.get('limit') === '1',
+  ),
+)
+await click(view, '최근 20건 보기 →')
+assert.equal(
+  overviewRoot()
+    .findByProps({ 'aria-labelledby': 'user-overview-events-title' })
+    .findAllByType('li').length,
+  20,
+)
+// [UI-OV08] 기능·역할: 실제 상태별 배지 구분 검사. 수행 이유: 확인됨·판단 어려움·실패·중단·진행·미확인이 시안의 다른 색상으로 연결되는지 확인합니다.
+const overviewBadges = overviewRoot().findAll(
+  (node) => node.type === 'span' && node.props.className?.startsWith('user-overview-pill '),
+)
+assert.deepEqual(
+  overviewBadges.slice(0, 8).map((badge) => [text(badge), badge.props.className.split('-').at(-1)]),
+  [
+    ['확인됨', 'good'],
+    ['판단 어려움', 'warn'],
+    ['분석 실패', 'error'],
+    ['촬영 중단', 'warn'],
+    ['촬영 중', 'neutral'],
+    ['분석 대기', 'neutral'],
+    ['분석 중', 'neutral'],
+    ['미확인', 'neutral'],
+  ],
+)
+await click(view, '최근 5건 보기 →')
+await click(view, '최근 20건 중 · 기록 확인 →')
+assert.equal(view.root.findByType('dialog').findAllByType('li').length, 3)
+await click(view, '창 닫기')
+await click(view, `${overviewEvents[1].id} 운영현황 사건 상세 보기`)
+assert.ok(screen(view).includes('운영현황 상세 질문'))
+assert.ok(screen(view).includes('운영현황 판단 어려움 설명'))
+await click(view, '창 닫기')
+await click(view, '10 운영현황 알림 확인')
+assert.equal(notices[0].read, true)
+assert.ok(text(overviewRoot()).includes('최근 5건 중 미확인 1건'))
+assert.equal(
+  view.root.findAllByProps({ className: 'notification-badge' }).length,
+  1,
+  'The shared header still reflects unread notifications',
+)
+await click(view, '창 닫기')
+overrides['GET /api/motion/events'] = () =>
+  Response.json({ detail: '움직임 조회 실패 검사' }, { status: 503 })
+await click(view, '운영현황 새로고침')
+assert.ok(overviewCardText('마지막 움직임').includes('조회 불가'))
+assert.ok(overviewCardText('확인이 필요한 기록').includes('조회 불가'))
+assert.ok(overviewCardText('최근 녹화 실행 상태').includes('촬영 중'))
+assert.ok(overviewCardText('처리 대기 내 피드백').includes('23건'))
+assert.ok(
+  !text(overviewRoot().findByProps({ 'aria-labelledby': 'user-overview-events-title' })).includes(
+    '최근 0건',
+  ),
+  'Failed reads must not be described as an empty result',
+)
+delete overrides['GET /api/motion/events']
+overrides[`GET /api/motion/runs/${overviewRunId}`] = () =>
+  Response.json({ detail: '실행 조회 실패 검사' }, { status: 503 })
+overrides['GET /api/feedback'] = () =>
+  Response.json({ detail: '피드백 조회 실패 검사' }, { status: 503 })
+overrides['GET /api/notifications'] = () =>
+  Response.json({ detail: '알림 조회 실패 검사' }, { status: 503 })
+await click(view, '운영현황 새로고침')
+assert.ok(overviewCardText('최근 녹화 실행 상태').includes('조회 불가'))
+assert.ok(overviewCardText('처리 대기 내 피드백').includes('조회 불가'))
+assert.ok(!overviewCardText('처리 대기 내 피드백').includes('0건'))
+assert.ok(
+  text(
+    overviewRoot().findByProps({ 'aria-labelledby': 'user-overview-notifications-title' }),
+  ).includes('알림 조회 실패 검사'),
+)
+assert.ok(!text(overviewRoot()).includes('최근 5건 중 미확인 0건'))
+assert.equal(
+  overviewRoot().findByProps({ className: 'user-overview-status-legend' }).findAllByType('li')
+    .length,
+  6,
+)
+delete overrides[`GET /api/motion/runs/${overviewRunId}`]
+delete overrides['GET /api/feedback']
+delete overrides['GET /api/notifications']
+motionEvents = []
+overviewRuns = []
+feedback = []
+notices = []
+await click(view, '운영현황 새로고침')
+assert.ok(overviewCardText('최근 녹화 실행 상태').includes('녹화 이력 없음'))
+assert.ok(overviewCardText('마지막 움직임').includes('기록 없음'))
+assert.ok(overviewCardText('확인이 필요한 기록').includes('0건'))
+assert.ok(overviewCardText('처리 대기 내 피드백').includes('0건'))
+assert.ok(text(overviewRoot()).includes('아직 분석할 기록이 없어요.'))
+assert.ok(text(overviewRoot()).includes('아직 받은 알림이 없어요.'))
+assert.ok(!text(overviewRoot()).includes('현재 분석 기준'))
+await click(view, '내 피드백 상태 보기 →')
+assert.equal(findButton(view, '고객 피드백').props['aria-current'], 'page')
+overrides['GET /api/motion/events'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
+await click(view, '운영현황')
+assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+await unmount(view)
+console.log(
+  'PASS user overview: real API scopes, latest run, bounded counts, shared notification reads, partial errors, empty state and expiry',
+)
+
+view = await login()
+let overviewPendingSignal, finishOverview
+overrides['GET /api/motion/events'] = (options) => {
+  overviewPendingSignal = options.signal
+  return new Promise((resolve) => {
+    finishOverview = resolve
+  })
+}
+await click(view, '운영현황')
+delete overrides['GET /api/motion/events']
+await click(view, '고객 피드백')
+assert.equal(overviewPendingSignal.aborted, true)
+await act(async () => finishOverview(Response.json([])))
+assert.ok(screen(view).includes('첫 의견'))
+await unmount(view)
+console.log('PASS user overview cancels pending reads on navigation')
 
 const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(
   (verdict, index) => ({
