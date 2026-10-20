@@ -86,7 +86,10 @@
   background: #ef5b51;
 }
 .workspace .event-list {
-  padding: 3px 13px 8px;
+  padding: 0 14px;
+}
+.workspace .live-motion-panel > .api-error {
+  margin: 12px 14px;
 }
 .workspace .event {
   display: grid;
