@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../shared/api/config.js'
 import { createRequest } from '../shared/api/request.js'
 import { useAuth } from '../features/auth/useAuth.js'
 import AuthPage from '../features/auth/AuthPage.jsx'
+import SessionRestore from '../features/auth/SessionRestore.jsx'
 import Landing from '../features/landing/Landing.jsx'
 import ProfilePage from '../features/profile/ProfilePage.jsx'
 import LivePage from '../features/live/LivePage.jsx'
@@ -110,6 +111,8 @@ export default function App() {
     if (!auth.session) auth.setShowLogin(true)
     window.scrollTo?.(0, 0)
   }
+
+  if (auth.restoring || auth.restoreError) return <SessionRestore auth={auth} />
 
   if (showHome)
     return (

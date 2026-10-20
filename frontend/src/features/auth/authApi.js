@@ -7,6 +7,6 @@ export function createAuthApi(baseUrl) {
       request('/api/auth/login', { method: 'POST', body: { email, password } }),
     register: (email, password) =>
       request('/api/auth/register', { method: 'POST', body: { email, password } }),
-    me: (token) => createApiClient(baseUrl, token)('/api/auth/me'),
+    me: (token, signal) => createApiClient(baseUrl, token)('/api/auth/me', { signal }),
   }
 }
