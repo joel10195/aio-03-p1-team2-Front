@@ -83,7 +83,7 @@ function AuthenticatedApp({
       break
     case 'status':
     case 'admin-overview':
-      content = <OverviewPage {...props} />
+      content = <OverviewPage {...props} onNavigate={navigate} />
       break
     case 'events':
     case 'admin-events':

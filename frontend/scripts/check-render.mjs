@@ -177,7 +177,10 @@ function mockApi(role = 'user') {
         items = items.filter((item) => item.kind === parsed.searchParams.get('kind'))
       if (parsed.searchParams.get('status'))
         items = items.filter((item) => item.status === parsed.searchParams.get('status'))
-      return Response.json({ items, total: items.length, limit: 20, offset: 0 })
+      const total = items.length
+      const limit = Number(parsed.searchParams.get('limit') || 20)
+      const offset = Number(parsed.searchParams.get('offset') || 0)
+      return Response.json({ items: items.slice(offset, offset + limit), total, limit, offset })
     }
     assert.fail(`Unexpected API: ${method} ${path}`)
   }
@@ -261,6 +264,9 @@ assert.ok(screen(view).includes('최근 움직임'))
 await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '알림')
+await click(view, '운영현황')
+assert.ok(screen(view).includes('카메라 및 AI 분석 통계는 준비 중입니다.'))
+assert.equal(calls.filter((call) => call.path.startsWith('/api/admin/')).length, 0)
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('첫 의견'))
 // [UI-03] 기능·역할: 공통 닉네임 표시와 조회 권한 검사. 수행 이유: 일반 사용자도 닉네임을 확인하고 관리자 API는 호출하지 않아야 합니다.
@@ -379,6 +385,45 @@ console.log(
 
 view = await login('admin')
 assert.ok(screen(view).includes('41명'), 'Overview uses the API total')
+feedback = [
+  firstFeedback,
+  { ...firstFeedback, id: 2, title: '확인 중인 의견', status: 'in_progress', kind: 'accurate' },
+  { ...firstFeedback, id: 3, title: '완료된 의견', status: 'resolved', kind: 'accurate' },
+  { ...firstFeedback, id: 4, title: '오탐 의견', status: 'resolved', kind: 'false_positive' },
+  { ...firstFeedback, id: 5, title: '미탐 의견', status: 'resolved', kind: 'false_negative' },
+  { ...firstFeedback, id: 6, title: '다른 대기 의견', status: 'pending', kind: 'suggestion' },
+]
+await click(view, '운영현황 새로고침')
+assert.ok(screen(view).includes('전체 피드백6건'))
+assert.deepEqual(
+  view.root
+    .findByProps({ className: 'overview-status-legend' })
+    .findAllByType('strong')
+    .map((node) => text(node)),
+  ['2건', '1건', '3건'],
+)
+assert.deepEqual(
+  view.root
+    .findByProps({ className: 'overview-kind-chart' })
+    .findAllByType('strong')
+    .map((node) => text(node)),
+  ['1건', '1건', '2건', '2건'],
+)
+assert.equal(
+  view.root
+    .findByProps({ 'aria-labelledby': 'overview-feedback-title' })
+    .findByProps({ className: 'overview-recent-list' })
+    .findAllByType('li').length,
+  5,
+)
+await act(async () =>
+  view.root
+    .findByProps({ 'aria-labelledby': 'overview-feedback-title' })
+    .findByType('button')
+    .props.onClick(),
+)
+assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+await click(view, '운영현황')
 assert.equal(
   view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).findByType('span').props.children,
   '회원',
