@@ -255,6 +255,10 @@ assert.ok(screen(view).includes('기존 알림'))
 await click(view, '알림')
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('첫 의견'))
+// [UI-03] 기능·역할: 공통 닉네임 표시와 조회 권한 검사. 수행 이유: 일반 사용자도 닉네임을 확인하고 관리자 API는 호출하지 않아야 합니다.
+assert.ok(screen(view).includes('닉네임: 회원'))
+assert.ok(calls.some((call) => call.path === '/api/users/me' && call.method === 'GET'))
+assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
 assert.equal(
   view.root.findAllByProps({ className: 'dashboard-top' }).length,
   1,
@@ -262,15 +266,36 @@ assert.equal(
 )
 assert.equal(view.root.findAllByProps({ 'aria-label': '페이지 메뉴' }).length, 1)
 await click(view, '+ 피드백 작성')
+// [UI-05] 기능·역할: 정확한 감지 평가 선택·등록·수정 검사. 수행 이유: 새 글에서 선택할 수 있고 API에는 기존 accurate 값을 전송해야 합니다.
+assert.equal(
+  text(
+    view.root.findByProps({ id: 'feedback-kind' }).findByProps({ value: 'accurate' }).props
+      .children,
+  ),
+  '정확한 감지 평가',
+)
+await change(view, { id: 'feedback-kind' }, 'accurate')
 await change(view, { id: 'feedback-title' }, '새 의견')
 await change(view, { id: 'feedback-content' }, '새 내용')
 await submit(view)
 assert.ok(screen(view).includes('피드백을 등록했어요'))
 assert.equal(feedback[0].title, '새 의견')
+assert.equal(feedback[0].kind, 'accurate')
+const createdFeedback = calls.find(
+  (call) => call.path === '/api/feedback' && call.method === 'POST',
+)
+assert.equal(JSON.parse(createdFeedback.options.body).kind, 'accurate')
+await change(view, { 'aria-label': '유형 필터' }, 'accurate')
+assert.ok(screen(view).includes('새 의견'))
 await click(view, '수정')
+assert.equal(view.root.findByProps({ id: 'feedback-kind' }).props.value, 'accurate')
+await change(view, { id: 'feedback-kind' }, 'suggestion')
+assert.ok(view.root.findByProps({ id: 'feedback-kind' }).findByProps({ value: 'accurate' }))
+await change(view, { id: 'feedback-kind' }, 'accurate')
 await change(view, { id: 'feedback-title' }, '수정된 의견')
 await submit(view)
 assert.equal(feedback[0].title, '수정된 의견')
+assert.equal(feedback[0].kind, 'accurate')
 await click(view, '삭제')
 assert.equal(feedback.length, 1)
 await change(view, { 'aria-label': '유형 필터' }, 'false_negative')
@@ -290,6 +315,9 @@ assert.ok(screen(view).includes('저장 검증 오류'))
 delete overrides['PATCH /api/users/me']
 await submit(view)
 assert.equal(account.display_name, '변경 이름')
+await click(view, '고객 피드백')
+assert.ok(screen(view).includes('닉네임: 변경 이름'))
+assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
 await click(view, '이벤트 로그')
 assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
 await click(view, '로그아웃')
@@ -323,14 +351,37 @@ await change(view, { id: 'admin-note' }, '확인했습니다')
 await submit(view)
 assert.equal(feedback[0].status, 'resolved')
 assert.equal(feedback[0].admin_note, '확인했습니다')
+const adminRequestsBeforeOwnFeedback = calls.filter((call) =>
+  call.path.startsWith('/api/admin/'),
+).length
 await click(view, '내 피드백')
 assert.ok(findButton(view, '+ 피드백 작성'))
+assert.ok(screen(view).includes('닉네임: 회원'))
+assert.equal(
+  calls.filter((call) => call.path.startsWith('/api/admin/')).length,
+  adminRequestsBeforeOwnFeedback,
+)
+await click(view, '+ 피드백 작성')
+assert.ok(view.root.findByProps({ id: 'feedback-kind' }).findByProps({ value: 'accurate' }))
+await click(view, '취소')
 await click(view, '전체 피드백')
 await click(view, '감사 로그')
 assert.ok(screen(view).includes('feedback'))
 assert.ok(screen(view).includes('update'))
 await unmount(view)
 console.log('PASS admin user updates/pagination, feedback processing/scope and audit logs')
+
+// [UI-03] 기능·역할: 닉네임 미등록 안내 검사. 수행 이유: 두 역할 모두 빈 이름을 같은 문구로 표시해야 합니다.
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  account.display_name = '   '
+  await click(view, role === 'admin' ? '고객 피드백 관리' : '고객 피드백')
+  assert.ok(screen(view).includes('닉네임: 닉네임 없음'))
+  await unmount(view)
+}
+console.log(
+  'PASS shared feedback nicknames, own-profile lookup, updated names and empty-name fallback',
+)
 
 mockApi()
 view = await mount()
@@ -397,6 +448,8 @@ overrides['GET /api/users/me'] = (options) => {
   })
 }
 await click(view, '나의 프로필')
+// [UI-03] 기능·역할: 이전 프로필 요청 취소 검사 유지. 수행 이유: 다음 피드백 화면의 새 프로필 조회까지 지연시키지 않도록 합니다.
+delete overrides['GET /api/users/me']
 await click(view, '고객 피드백')
 assert.equal(pendingSignal.aborted, true)
 await act(async () => finishProfile(Response.json(user)))
