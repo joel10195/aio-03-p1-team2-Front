@@ -1,20 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AnalysisSummary } from '../../shared/components/AnalysisResults'
 import PageHeading from '../../shared/components/PageHeading.jsx'
-import NotificationsPanel from '../notifications/NotificationsPanel.jsx'
 import { useMotionCamera } from './useMotionCamera'
 import QuestionSettingsDialog from './QuestionSettingsDialog'
 import './live.css'
 
-export default function LivePage({
-  request = null,
-  visible = true,
-  onSelectEvent,
-  client,
-  onUnauthorized,
-  notifications,
-  onSelectNotification,
-}) {
+export default function LivePage({ request = null, visible = true, onSelectEvent }) {
   const camera = useMotionCamera(request)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [events, setEvents] = useState([])
@@ -168,7 +159,6 @@ export default function LivePage({
           </div>
         </section>
       </div>
-      <NotificationsPanel resource={notifications} onSelect={onSelectNotification} />
       {settingsOpen && visible && (
         <QuestionSettingsDialog request={request} onClose={() => setSettingsOpen(false)} />
       )}

@@ -187,7 +187,7 @@ const screen = (view) => text(view.toJSON())
 const findButton = (view, label) => {
   const node = view.root
     .findAllByType('button')
-    .find((button) => text(button.props.children) === label)
+    .find((button) => (button.props['aria-label'] || text(button.props.children)) === label)
   assert.ok(node, `Missing button: ${label}`)
   return node
 }
@@ -250,7 +250,9 @@ let view = await login()
 assert.ok(screen(view).includes('실시간 보기'))
 assert.ok(screen(view).includes('녹화 버튼을 눌러 시작하세요.'))
 assert.ok(screen(view).includes('최근 움직임'))
+await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
+await click(view, '알림')
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('첫 의견'))
 assert.equal(
@@ -581,6 +583,48 @@ try {
 console.log('PASS active-session expiry and memory-only login when storage is blocked')
 
 view = await login()
+assert.equal(view.root.findAllByProps({ className: 'notification-dropdown' }).length, 0)
+assert.equal(
+  view.root.findAllByProps({ className: 'dashboard-panel notice-panel' }).length,
+  0,
+  'The live page must not retain the old notifications panel',
+)
+await click(view, '알림')
+assert.equal(view.root.findByProps({ 'aria-label': '알림' }).props['aria-expanded'], true)
+assert.ok(view.root.findAllByProps({ className: 'notification-badge' }).length > 0)
+assert.ok(
+  view.root
+    .findByProps({ className: 'dashboard-top' })
+    .findByProps({ className: 'notification-dropdown' }),
+)
+await act(async () =>
+  view.root
+    .findByProps({ className: 'notification-menu' })
+    .props.onKeyDown({ key: 'Escape', preventDefault() {} }),
+)
+assert.equal(view.root.findAllByProps({ className: 'notification-dropdown' }).length, 0)
+await click(view, '알림')
+await click(view, '알림')
+assert.equal(view.root.findAllByProps({ className: 'notification-dropdown' }).length, 0)
+await click(view, '알림')
+await act(async () =>
+  view.root.findByProps({ className: 'notification-menu' }).props.onBlur({
+    currentTarget: { contains: () => false },
+    relatedTarget: null,
+  }),
+)
+assert.equal(
+  view.root.findAllByProps({ className: 'notification-dropdown' }).length,
+  1,
+  'Clicking non-focusable content inside the panel must keep it open',
+)
+await act(async () =>
+  view.root.findByProps({ className: 'notification-menu' }).props.onBlur({
+    currentTarget: { contains: () => false },
+    relatedTarget: {},
+  }),
+)
+assert.equal(view.root.findAllByProps({ className: 'notification-dropdown' }).length, 0)
 assert.equal(
   view.root.findAllByProps({ className: 'notification-toast' }).length,
   0,
@@ -631,6 +675,7 @@ assert.equal(
   'Duplicate signals must not repeat a dismissed popup',
 )
 await click(view, '실시간 보기')
+await click(view, '알림')
 await act(async () =>
   view.root
     .findAllByProps({ className: 'notification-item' })
@@ -639,6 +684,11 @@ await act(async () =>
 )
 assert.ok(screen(view).includes('사건 상세'))
 assert.equal(notices[0].read, true)
+assert.equal(
+  view.root.findAllByProps({ className: 'notification-dropdown' }).length,
+  0,
+  'Selecting a notification must close the dropdown',
+)
 const activeStream = calls.findLast((call) => call.path === '/api/notifications/stream')
 await act(async () => view.root.findByProps({ 'aria-label': '창 닫기' }).props.onClick())
 await click(view, '로그아웃')

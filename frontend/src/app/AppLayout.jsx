@@ -3,7 +3,16 @@ import logoHorizontal from '../assets/logo-horizontal.png'
 import './AppLayout.css'
 import '../shared/styles/controls.css'
 
-export default function AppLayout({ user, page, onNavigate, onLogout, onHome, busy, children }) {
+export default function AppLayout({
+  user,
+  page,
+  onNavigate,
+  onLogout,
+  onHome,
+  busy,
+  headerActions,
+  children,
+}) {
   const admin = user.role === 'admin'
   return (
     <div className="dashboard workspace">
@@ -19,6 +28,7 @@ export default function AppLayout({ user, page, onNavigate, onLogout, onHome, bu
             <img src={logoHorizontal} alt="" width="940" height="220" />
           </button>
           <div className="dashboard-user">
+            {headerActions}
             <span>{admin ? '관리자' : '일반 사용자'}</span>
             <button type="button" disabled={busy} onClick={onLogout}>
               로그아웃

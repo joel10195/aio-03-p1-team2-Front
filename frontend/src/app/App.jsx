@@ -16,6 +16,7 @@ import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
 import { getDefaultPage } from './navigation.js'
 import { useNotifications } from '../features/notifications/useNotifications.js'
+import NotificationsPanel from '../features/notifications/NotificationsPanel.jsx'
 import '../features/notifications/notifications.css'
 
 function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
@@ -84,17 +85,10 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
       onLogout={onLogout}
       onHome={onHome}
       busy={busy}
+      headerActions={<NotificationsPanel resource={notifications} onSelect={selectNotification} />}
     >
       {/* 녹화가 페이지 이동에도 유지되도록 LivePage는 언마운트하지 않고 숨김 처리합니다. */}
-      <LivePage
-        client={client}
-        onUnauthorized={onUnauthorized}
-        request={visionRequest}
-        visible={page === 'live'}
-        onSelectEvent={selectEvent}
-        notifications={notifications}
-        onSelectNotification={selectNotification}
-      />
+      <LivePage request={visionRequest} visible={page === 'live'} onSelectEvent={selectEvent} />
       {page !== 'live' && content}
       {notifications.toast && (
         <aside className="notification-toast" role="status" aria-live="polite">
