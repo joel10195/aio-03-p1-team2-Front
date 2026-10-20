@@ -1,6 +1,10 @@
+.profile-content {
+  width: 100%;
+  max-width: 680px;
+  margin-inline: auto;
+}
 .profile-panel {
-  padding: 16px;
-  max-width: 600px;
+  padding: 24px;
 }
 .profile-panel h2 {
   margin-bottom: 16px;
@@ -25,4 +29,9 @@
   background: var(--green);
   border-color: transparent;
   color: white;
+}
+@media (max-width: 720px) {
+  .profile-panel {
+    padding: 16px;
+  }
 }

@@ -9,7 +9,7 @@ export default function ProfilePage({ client, onUnauthorized, onBusyChange }) {
   const profile = useProfile(client, onUnauthorized)
   useNavigationLock(profile.busy, onBusyChange)
   return (
-    <>
+    <div className="profile-content">
       <PageHeading title="나의 프로필" description="내 계정 정보를 확인하고 수정해요." />
       <ResourceState loading={profile.loading} error={profile.error} onRetry={profile.refresh}>
         {profile.data && (
@@ -25,6 +25,6 @@ export default function ProfilePage({ client, onUnauthorized, onBusyChange }) {
           </section>
         )}
       </ResourceState>
-    </>
+    </div>
   )
 }
