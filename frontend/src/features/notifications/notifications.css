@@ -1,0 +1,66 @@
+.workspace .notification-list {
+  padding: 0 16px 16px;
+}
+.workspace .notification-item {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.workspace .notification-item small {
+  color: var(--muted);
+}
+.workspace .notification-item[data-read='true'] {
+  color: var(--muted);
+}
+.workspace .notification-unread {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.workspace .notification-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 150;
+  width: min(360px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--text);
+  box-shadow: 0 6px 24px #18241e18;
+}
+.workspace .notification-toast p {
+  margin: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+.workspace .notification-toast > div {
+  display: flex;
+  gap: 8px;
+}
+.workspace .notification-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+.workspace .notification-setting input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+@media (max-width: 600px) {
+  .workspace .notification-toast {
+    right: 16px;
+    bottom: 16px;
+  }
+}

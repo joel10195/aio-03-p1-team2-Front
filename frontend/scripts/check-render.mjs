@@ -48,6 +48,10 @@ let overrides = {}
 let feedback = []
 let account = { ...user }
 let currentRole = 'user'
+let motionEvents = []
+let notices = [],
+  notificationStreams = [],
+  questionSettings
 const sessionStorage = new Map()
 globalThis.window = {
   confirm: () => true,
@@ -66,6 +70,22 @@ function mockApi(role = 'user') {
   feedback = [{ ...firstFeedback }]
   account = { ...user }
   currentRole = role
+  motionEvents = []
+  notices = [
+    {
+      id: 1,
+      event_id: 'a'.repeat(32) + '_e000001',
+      verdict: 'confirmed',
+      message: '기존 알림',
+      created_at: user.created_at,
+      read: false,
+    },
+  ]
+  notificationStreams = []
+  questionSettings = {
+    questions: [{ id: '11111111-1111-4111-8111-111111111111', question: '움직임이 있나요?' }],
+    notify_on_uncertain: false,
+  }
   globalThis.fetch = async (url, options = {}) => {
     const parsed = new URL(url)
     const path = parsed.pathname
@@ -89,11 +109,43 @@ function mockApi(role = 'user') {
       if (method === 'PATCH') account = { ...account, ...body }
       return Response.json(account)
     }
-    if (path === '/api/motion/events') return Response.json([])
+    if (path === '/api/motion/events') return Response.json(motionEvents)
+    if (path === '/api/motion/questions') {
+      if (method === 'PUT') questionSettings = body
+      return Response.json(questionSettings)
+    }
+    if (/^\/api\/motion\/events\/[^/]+\/analysis$/.test(path)) {
+      const event = motionEvents.find((item) => item.id === path.split('/').at(-2))
+      return Response.json({ status: 'succeeded', questions: [], result: { items: [] }, ...event })
+    }
+    if (/^\/api\/motion\/events\/[^/]+\/parts$/.test(path)) return Response.json([])
+    if (path === '/api/notifications/stream') {
+      const body = new ReadableStream({
+        start(controller) {
+          notificationStreams.push(controller)
+          controller.enqueue(new TextEncoder().encode('event: ready\ndata: {}\n\n'))
+          options.signal.addEventListener(
+            'abort',
+            () => {
+              try {
+                controller.error(new DOMException('Aborted', 'AbortError'))
+              } catch {}
+            },
+            { once: true },
+          )
+        },
+      })
+      return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })
+    }
+    if (/^\/api\/notifications\/\d+\/read$/.test(path)) {
+      const id = Number(path.split('/').at(-2))
+      notices = notices.map((notice) => (notice.id === id ? { ...notice, read: true } : notice))
+      return Response.json(notices.find((notice) => notice.id === id))
+    }
     if (path === '/api/notifications')
       return Response.json({
-        items: [{ id: 1, message: '기존 알림', created_at: user.created_at }],
-        total: 1,
+        items: notices,
+        total: notices.length,
       })
     if (path === '/api/admin/users') return Response.json({ items: [account], total: 41 })
     if (path === `/api/admin/users/${user.id}` && method === 'PATCH') {
@@ -129,7 +181,7 @@ function text(node) {
   if (node == null) return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
   if (Array.isArray(node)) return node.map(text).join('')
-  return text(node.children)
+  return text(node.children ?? node.props?.children)
 }
 const screen = (view) => text(view.toJSON())
 const findButton = (view, label) => {
@@ -158,15 +210,29 @@ async function submit(view) {
 async function mount() {
   let view
   await act(async () => {
-    view = create(createElement(App))
+    view = create(createElement(App), {
+      createNodeMock: (element) =>
+        element.type === 'dialog'
+          ? {
+              open: false,
+              showModal() {
+                this.open = true
+              },
+              close() {
+                this.open = false
+              },
+            }
+          : null,
+    })
   })
   return view
 }
 async function unmount(view) {
   await act(async () => view.unmount())
 }
-async function login(role = 'user') {
+async function login(role = 'user', initialEvents = []) {
   mockApi(role)
+  motionEvents = initialEvents
   const view = await mount()
   assert.equal(calls.length, 0, 'Landing must not request protected data')
   await click(view, '로그인')
@@ -508,6 +574,128 @@ try {
   window.sessionStorage = originalStorage
 }
 console.log('PASS active-session expiry and memory-only login when storage is blocked')
+
+view = await login()
+assert.equal(
+  view.root.findAllByProps({ className: 'notification-toast' }).length,
+  0,
+  'Existing notifications must not pop up on login',
+)
+await click(view, '분석 설정')
+assert.equal(view.root.findByProps({ type: 'checkbox' }).props.checked, false)
+await act(async () =>
+  view.root.findByProps({ type: 'checkbox' }).props.onChange({ target: { checked: true } }),
+)
+await submit(view)
+assert.equal(questionSettings.notify_on_uncertain, true)
+await act(async () => view.root.findByProps({ 'aria-label': '창 닫기' }).props.onClick())
+await click(view, '나의 프로필')
+const streamCount = calls.filter((call) => call.path === '/api/notifications/stream').length
+notices.unshift({
+  id: 2,
+  event_id: 'b'.repeat(32) + '_e000001',
+  verdict: 'uncertain',
+  message: '새 사건을 확인해 주세요.',
+  read: false,
+  created_at: user.created_at,
+})
+const signal = new TextEncoder().encode(
+  'event: notification.created\r\ndata: {"notification_id":2,"event_id":"' +
+    notices[0].event_id +
+    '"}\r\n\r\n',
+)
+await act(async () => {
+  notificationStreams.at(-1).enqueue(signal.slice(0, 30))
+  notificationStreams.at(-1).enqueue(signal.slice(30))
+})
+assert.ok(
+  text(view.root.findByProps({ className: 'notification-toast' }).props.children).includes(
+    '판단 어려움',
+  ),
+)
+assert.equal(
+  calls.filter((call) => call.path === '/api/notifications/stream').length,
+  streamCount,
+  'Page navigation must preserve the subscription',
+)
+await act(async () => view.root.findByProps({ 'aria-label': '알림 팝업 닫기' }).props.onClick())
+await act(async () => notificationStreams.at(-1).enqueue(signal))
+assert.equal(
+  view.root.findAllByProps({ className: 'notification-toast' }).length,
+  0,
+  'Duplicate signals must not repeat a dismissed popup',
+)
+await click(view, '실시간 보기')
+await act(async () =>
+  view.root
+    .findAllByProps({ className: 'notification-item' })
+    .find((node) => text(node.props.children).includes('새 사건'))
+    .props.onClick(),
+)
+assert.ok(screen(view).includes('사건 상세'))
+assert.equal(notices[0].read, true)
+const activeStream = calls.findLast((call) => call.path === '/api/notifications/stream')
+await act(async () => view.root.findByProps({ 'aria-label': '창 닫기' }).props.onClick())
+await click(view, '로그아웃')
+assert.equal(activeStream.options.signal.aborted, true)
+await unmount(view)
+console.log(
+  'PASS notification setting, SSE chunk parsing, global popup, deduplication, event/read action and logout cleanup',
+)
+
+const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(
+  (verdict, index) => ({
+    question_id: `00000000-0000-4000-8000-00000000000${index}`,
+    verdict,
+    summary: `질문 ${index + 1}에 대한 전체 관찰 설명입니다.`,
+  }),
+)
+const previewQuestions = previewItems.map((item, index) => ({
+  id: item.question_id,
+  question: `분석 질문 ${index + 1}의 원문`,
+}))
+const previewEvents = [previewItems, previewItems.slice(0, 2), previewItems.slice(0, 1), null].map(
+  (items, index) => ({
+    id: String(index + 1).repeat(32) + '_e000001',
+    detected_at: user.created_at,
+    questions: previewQuestions.slice(0, items?.length || 4),
+    result: items ? { items } : null,
+    analysis_status: items ? 'succeeded' : 'failed',
+  }),
+)
+view = await login('user', previewEvents)
+const summaries = view.root.findAllByProps({ className: 'event-summary' })
+assert.equal(summaries.length, 4, 'Each event must have one summary, regardless of question count')
+assert.equal(
+  text(summaries[0].findByProps({ className: 'event-summary-text' })),
+  previewItems[2].summary,
+)
+assert.equal(
+  text(summaries[1].findByProps({ className: 'event-summary-text' })),
+  previewItems[1].summary,
+)
+assert.equal(
+  text(summaries[2].findByProps({ className: 'event-summary-text' })),
+  previewItems[0].summary,
+)
+for (const label of ['확인됨 2개', '판단 어려움 1개', '미확인 1개', '질문 4개 분석'])
+  assert.ok(text(summaries[0]).includes(label))
+assert.ok(text(summaries[3]).includes('분석 실패'))
+assert.equal(summaries[3].findAllByProps({ className: 'event-summary-text' }).length, 0)
+assert.ok(
+  !screen(view).includes(previewQuestions[0].question),
+  'Question text belongs in event details',
+)
+await act(async () =>
+  view.root.findAllByProps({ className: 'event motion-event' })[0].props.onClick(),
+)
+for (const question of previewQuestions) assert.ok(screen(view).includes(question.question))
+for (const item of previewItems)
+  assert.ok(screen(view).includes(item.summary), 'Event details must retain every answer')
+await unmount(view)
+console.log(
+  'PASS one preview per event, verdict counts and summary priority, failed state and full question/answer details',
+)
 
 const request = createApiClient('http://127.0.0.1:8000/', 'test-token')
 globalThis.fetch = async () =>

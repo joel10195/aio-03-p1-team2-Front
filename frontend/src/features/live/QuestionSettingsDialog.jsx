@@ -9,6 +9,7 @@ export default function QuestionSettingsDialog({ request, onClose }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [notifyOnUncertain, setNotifyOnUncertain] = useState(false)
   const [retry, setRetry] = useState(0)
   const saveController = useRef(null)
 
@@ -18,7 +19,10 @@ export default function QuestionSettingsDialog({ request, onClose }) {
     setError('')
     request('/api/motion/questions', { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted) setQuestions(toDraft(data.questions))
+        if (!controller.signal.aborted) {
+          setQuestions(toDraft(data.questions))
+          setNotifyOnUncertain(data.notify_on_uncertain)
+        }
       })
       .catch((cause) => {
         if (!controller.signal.aborted) setError(cause.message)
@@ -59,6 +63,7 @@ export default function QuestionSettingsDialog({ request, onClose }) {
         method: 'PUT',
         signal: controller.signal,
         body: {
+          notify_on_uncertain: notifyOnUncertain,
           questions: questions.map((q) => ({
             ...(q.id ? { id: q.id } : {}),
             question: q.question.trim(),
@@ -140,6 +145,18 @@ export default function QuestionSettingsDialog({ request, onClose }) {
             중복된 질문을 수정하거나 삭제해 주세요.
           </p>
         )}
+        <label className="notification-setting">
+          <input
+            type="checkbox"
+            checked={notifyOnUncertain}
+            disabled={busy}
+            onChange={(event) => {
+              setNotifyOnUncertain(event.target.checked)
+              setMessage('')
+            }}
+          />
+          판단 어려움도 알림 받기
+        </label>
         <button className="button primary" disabled={busy || !valid}>
           {saving ? '저장 중…' : '질문 저장'}
         </button>

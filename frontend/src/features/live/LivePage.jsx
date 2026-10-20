@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import AnalysisResults from '../../shared/components/AnalysisResults'
+import { AnalysisSummary } from '../../shared/components/AnalysisResults'
 import PageHeading from '../../shared/components/PageHeading.jsx'
 import NotificationsPanel from '../notifications/NotificationsPanel.jsx'
 import { useMotionCamera } from './useMotionCamera'
@@ -12,6 +12,8 @@ export default function LivePage({
   onSelectEvent,
   client,
   onUnauthorized,
+  notifications,
+  onSelectNotification,
 }) {
   const camera = useMotionCamera(request)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -153,17 +155,11 @@ export default function LivePage({
                 key={item.id}
                 onClick={() => onSelectEvent?.(item.id)}
               >
-                <div>
-                  <AnalysisResults
-                    questions={item.questions}
-                    result={item.result}
-                    status={item.analysis_status}
-                    compact
-                  />
-                  <div className="event-time">
-                    {new Date(item.detected_at).toLocaleString('ko-KR')}
-                  </div>
-                </div>
+                <AnalysisSummary
+                  result={item.result}
+                  status={item.analysis_status}
+                  detectedAt={item.detected_at}
+                />
               </button>
             ))}
             {!events.length && !eventsLoading && (
@@ -172,7 +168,7 @@ export default function LivePage({
           </div>
         </section>
       </div>
-      <NotificationsPanel client={client} onUnauthorized={onUnauthorized} />
+      <NotificationsPanel resource={notifications} onSelect={onSelectNotification} />
       {settingsOpen && visible && (
         <QuestionSettingsDialog request={request} onClose={() => setSettingsOpen(false)} />
       )}

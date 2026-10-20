@@ -15,6 +15,8 @@ import FeedbackPage from '../features/feedback/FeedbackPage.jsx'
 import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
 import { getDefaultPage } from './navigation.js'
+import { useNotifications } from '../features/notifications/useNotifications.js'
+import '../features/notifications/notifications.css'
 
 function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   const [page, setPage] = useState(() => getDefaultPage(session.user.role))
@@ -30,6 +32,17 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
     [session.accessToken],
   )
   const props = { client, user: session.user, onUnauthorized, onBusyChange: setBusy }
+  const notifications = useNotifications({
+    client,
+    baseUrl: API_BASE_URL,
+    token: session.accessToken,
+    onUnauthorized,
+  })
+
+  function selectNotification(notice) {
+    setSelectedEventId(notice.event_id)
+    void notifications.markRead(notice)
+  }
 
   function navigate(next) {
     setSelectedEventId(null)
@@ -79,8 +92,33 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
         request={visionRequest}
         visible={page === 'live'}
         onSelectEvent={selectEvent}
+        notifications={notifications}
+        onSelectNotification={selectNotification}
       />
       {page !== 'live' && content}
+      {notifications.toast && (
+        <aside className="notification-toast" role="status" aria-live="polite">
+          <strong>{notifications.toast.verdict === 'uncertain' ? '판단 어려움' : '확인됨'}</strong>
+          <p>{notifications.toast.message}</p>
+          <div>
+            <button
+              type="button"
+              className="button"
+              onClick={() => selectNotification(notifications.toast)}
+            >
+              사건 보기
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-label="알림 팝업 닫기"
+              onClick={notifications.dismiss}
+            >
+              닫기
+            </button>
+          </div>
+        </aside>
+      )}
       {selectedEventId && (
         <EventDetailDialog
           key={selectedEventId}
