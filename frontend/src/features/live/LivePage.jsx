@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import AnalysisResults from '../../shared/components/AnalysisResults'
+import { AnalysisSummary } from '../../shared/components/AnalysisResults'
 import PageHeading from '../../shared/components/PageHeading.jsx'
 import NotificationsPanel from '../notifications/NotificationsPanel.jsx'
 import { useMotionCamera } from './useMotionCamera'
@@ -12,6 +12,8 @@ export default function LivePage({
   onSelectEvent,
   client,
   onUnauthorized,
+  notifications,
+  onSelectNotification,
 }) {
   const camera = useMotionCamera(request)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -136,11 +138,10 @@ export default function LivePage({
           </div>
         </section>
         <section className="dashboard-panel live-motion-panel">
-          <div className="page-toolbar">
+          <div className="panel-title">
             <h2>최근 움직임</h2>
             <span className="muted">{eventsLoading ? '조회 중…' : `${events.length}건`}</span>
           </div>
-          <p className="panel-subtitle muted">로그인한 사용자 · 최근 5건</p>
           {eventsError && (
             <p className="api-error" role="alert">
               {eventsError}
@@ -154,26 +155,20 @@ export default function LivePage({
                 key={item.id}
                 onClick={() => onSelectEvent?.(item.id)}
               >
-                <div>
-                  <AnalysisResults
-                    questions={item.questions}
-                    result={item.result}
-                    status={item.analysis_status}
-                    compact
-                  />
-                  <div className="event-time">
-                    {new Date(item.detected_at).toLocaleString('ko-KR')}
-                  </div>
-                </div>
+                <AnalysisSummary
+                  result={item.result}
+                  status={item.analysis_status}
+                  detectedAt={item.detected_at}
+                />
               </button>
             ))}
             {!events.length && !eventsLoading && (
-              <p className="empty-state">표시할 사건이 없습니다.</p>
+              <p className="empty-state">아직 감지된 움직임이 없어요.</p>
             )}
           </div>
         </section>
       </div>
-      <NotificationsPanel client={client} onUnauthorized={onUnauthorized} />
+      <NotificationsPanel resource={notifications} onSelect={onSelectNotification} />
       {settingsOpen && visible && (
         <QuestionSettingsDialog request={request} onClose={() => setSettingsOpen(false)} />
       )}

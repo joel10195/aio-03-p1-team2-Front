@@ -1,12 +1,7 @@
-import { useMemo } from 'react'
-import ResourceState from '../../shared/components/ResourceState.jsx'
-import { useApiResource } from '../../shared/hooks/useApiResource.js'
 import { formatDate } from '../../shared/utils/formatDate.js'
-import { createNotificationsApi } from './notificationsApi.js'
 
-export default function NotificationsPanel({ client, onUnauthorized }) {
-  const api = useMemo(() => createNotificationsApi(client), [client])
-  const resource = useApiResource(api.list, onUnauthorized)
+export default function NotificationsPanel({ resource, onSelect }) {
+  if (!resource) return null
   return (
     <section className="dashboard-panel notice-panel">
       <div className="page-toolbar">
@@ -20,18 +15,37 @@ export default function NotificationsPanel({ client, onUnauthorized }) {
           새로고침
         </button>
       </div>
-      <ResourceState loading={resource.loading} error={resource.error} onRetry={resource.refresh}>
-        {!resource.data?.items.length ? (
+      <div className="notification-list">
+        <p className="muted" role="status">
+          {resource.connected ? '실시간 알림 연결됨' : '주기적으로 새 알림을 확인하고 있어요.'}
+        </p>
+        {resource.error && (
+          <p className="api-error" role="alert">
+            {resource.error}
+          </p>
+        )}
+        {resource.loading ? (
+          <p role="status">알림 조회 중…</p>
+        ) : !resource.items.length ? (
           <p>최근 알림이 없어요.</p>
         ) : (
-          resource.data.items.map((notice) => (
-            <p key={notice.id}>
-              {notice.message}
+          resource.items.map((notice) => (
+            <button
+              className="notification-item"
+              type="button"
+              key={notice.id}
+              data-read={notice.read}
+              onClick={() => onSelect(notice)}
+            >
+              <span>
+                {!notice.read && <span className="notification-unread">새 알림 · </span>}
+                {notice.message}
+              </span>
               <small>{formatDate(notice.created_at)}</small>
-            </p>
+            </button>
           ))
         )}
-      </ResourceState>
+      </div>
     </section>
   )
 }
