@@ -20,27 +20,15 @@
 .landing-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
-  font-size: 26px;
-  font-weight: 700;
-  white-space: nowrap;
   cursor: pointer;
 }
-.landing-brand span {
-  display: grid;
-  place-items: center;
-  width: 46px;
+.landing-brand img {
+  display: block;
+  width: auto;
   height: 46px;
-  border-radius: 11px;
-  background: #e5f2e9;
-  color: #2f7655;
-  font-size: 30px;
 }
 .landing-brand:focus-visible {
   outline: 2px solid #2f7655;
@@ -58,7 +46,7 @@
 }
 .landing-hero {
   max-width: 1280px;
-  margin: clamp(55px, 10vw, 125px) auto 105px;
+  margin: clamp(40px, 7vw, 90px) auto 105px;
   display: grid;
   grid-template-columns: 0.85fr 1.15fr;
   align-items: center;
@@ -176,18 +164,12 @@
   .landing-page {
     padding: 22px;
   }
-  .landing-brand {
-    gap: 6px;
-    font-size: 24px;
-  }
-  .landing-brand span {
-    width: 38px;
+  .landing-brand img {
     height: 38px;
-    font-size: 24px;
   }
   .landing-hero {
     grid-template-columns: 1fr;
-    margin-top: 70px;
+    margin-top: 48px;
     margin-bottom: 70px;
   }
   .landing-visual figcaption {

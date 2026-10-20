@@ -16,7 +16,7 @@ export function useProfile(client, onUnauthorized) {
     setMessage('')
     const value = name.trim()
     if (!value || value.length > 40) {
-      setSaveError('표시 이름은 1~40자로 입력해 주세요.')
+      setSaveError('닉네임은 1~40자로 입력해 주세요.')
       return
     }
     pending.current = true

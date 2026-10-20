@@ -8,7 +8,7 @@ export default function AccountsTable({ users, busy, onUpdate }) {
         <thead>
           <tr>
             <th>이메일</th>
-            <th>표시 이름</th>
+            <th>닉네임</th>
             <th>권한</th>
             <th>상태</th>
             <th>가입일</th>
@@ -21,7 +21,7 @@ export default function AccountsTable({ users, busy, onUpdate }) {
                 <strong>{user.email || '이메일 없음'}</strong>
                 <small>{user.id}</small>
               </td>
-              <td>{user.display_name || '이름 없음'}</td>
+              <td>{user.display_name || '닉네임 없음'}</td>
               <td>
                 <select
                   aria-label={`${user.email || user.id} 권한`}

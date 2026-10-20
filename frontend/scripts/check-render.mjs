@@ -242,8 +242,13 @@ await click(view, '다음')
 assert.ok(
   calls.some((call) => call.path === '/api/admin/users' && call.query.get('offset') === '20'),
 )
+const usersRequestsBeforeFeedback = calls.filter((call) => call.path === '/api/admin/users').length
 await click(view, '고객 피드백 관리')
 assert.ok(calls.some((call) => call.path === '/api/admin/feedback'))
+assert.ok(
+  calls.filter((call) => call.path === '/api/admin/users').length > usersRequestsBeforeFeedback,
+)
+assert.ok(screen(view).includes('닉네임: 회원'))
 await click(view, '처리')
 await change(view, { id: 'process-status' }, 'resolved')
 await change(view, { id: 'admin-note' }, '확인했습니다')

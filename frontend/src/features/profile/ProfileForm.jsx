@@ -16,7 +16,7 @@ export default function ProfileForm({ profile, busy, onSave }) {
         <input value={profile.email || ''} readOnly />
       </label>
       <label>
-        표시 이름
+        닉네임
         <input
           required
           maxLength={40}
