@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { build } from 'esbuild'
 import { createElement } from 'react'
@@ -48,9 +48,19 @@ let overrides = {}
 let feedback = []
 let account = { ...user }
 let currentRole = 'user'
-globalThis.window = { confirm: () => true }
+const sessionStorage = new Map()
+globalThis.window = {
+  confirm: () => true,
+  sessionStorage: {
+    getItem: (key) => sessionStorage.get(key) ?? null,
+    setItem: (key, value) => sessionStorage.set(key, value),
+    removeItem: (key) => sessionStorage.delete(key),
+  },
+}
+globalThis.document = { hidden: false }
 
 function mockApi(role = 'user') {
+  sessionStorage.clear()
   calls = []
   overrides = {}
   feedback = [{ ...firstFeedback }]
@@ -61,13 +71,16 @@ function mockApi(role = 'user') {
     const path = parsed.pathname
     const method = options.method || 'GET'
     calls.push({ path, method, options, query: parsed.searchParams })
-    assert.ok(!/motion|vision|gemini|preview-ticket|frames/.test(path), `Out-of-scope API: ${path}`)
     if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     const custom = overrides[`${method} ${path}`]
     if (custom) return custom(options, parsed)
     const body = options.body ? JSON.parse(options.body) : null
     if (path === '/api/auth/login')
-      return Response.json({ access_token: 'test-token', expires_in: 3600 })
+      return Response.json({
+        access_token: 'test-token',
+        refresh_token: 'not-for-storage',
+        expires_in: 3600,
+      })
     if (path === '/api/auth/register')
       return Response.json({ user_id: user.id, email_confirmation_required: true }, { status: 201 })
     if (path === '/api/auth/me') return Response.json({ id: user.id, role: currentRole })
@@ -76,6 +89,7 @@ function mockApi(role = 'user') {
       if (method === 'PATCH') account = { ...account, ...body }
       return Response.json(account)
     }
+    if (path === '/api/motion/events') return Response.json([])
     if (path === '/api/notifications')
       return Response.json({
         items: [{ id: 1, message: '기존 알림', created_at: user.created_at }],
@@ -167,7 +181,9 @@ async function login(role = 'user') {
 }
 
 let view = await login()
-assert.ok(screen(view).includes('실시간 영상은 준비 중입니다'))
+assert.ok(screen(view).includes('실시간 보기'))
+assert.ok(screen(view).includes('녹화 버튼을 눌러 시작하세요.'))
+assert.ok(screen(view).includes('최근 움직임'))
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('첫 의견'))
@@ -207,7 +223,7 @@ delete overrides['PATCH /api/users/me']
 await submit(view)
 assert.equal(account.display_name, '변경 이름')
 await click(view, '이벤트 로그')
-assert.ok(screen(view).includes('준비 중'))
+assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
 await click(view, '로그아웃')
 assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)
@@ -226,8 +242,13 @@ await click(view, '다음')
 assert.ok(
   calls.some((call) => call.path === '/api/admin/users' && call.query.get('offset') === '20'),
 )
+const usersRequestsBeforeFeedback = calls.filter((call) => call.path === '/api/admin/users').length
 await click(view, '고객 피드백 관리')
 assert.ok(calls.some((call) => call.path === '/api/admin/feedback'))
+assert.ok(
+  calls.filter((call) => call.path === '/api/admin/users').length > usersRequestsBeforeFeedback,
+)
+assert.ok(screen(view).includes('닉네임: 회원'))
 await click(view, '처리')
 await change(view, { id: 'process-status' }, 'resolved')
 await change(view, { id: 'admin-note' }, '확인했습니다')
@@ -262,6 +283,7 @@ view = await login()
 overrides['GET /api/feedback'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+assert.equal(sessionStorage.size, 0)
 assert.ok(view.root.findByProps({ id: 'login-email' }))
 await unmount(view)
 console.log('PASS registration validation/confirmation and protected API expiry')
@@ -286,7 +308,8 @@ await clickHome(view)
 assert.ok(screen(view).includes('서비스 화면으로 돌아가기'))
 assert.ok(findButton(view, '로그아웃'))
 await act(async () => view.root.findByProps({ className: 'landing-cta' }).props.onClick())
-assert.ok(screen(view).includes('실시간 영상은 준비 중입니다'))
+assert.equal(view.root.findByProps({ 'aria-label': '실시간 카메라' }).props.hidden, false)
+assert.equal(findButton(view, '실시간 보기').props['aria-current'], 'page')
 assert.equal(calls.filter((call) => call.path === '/api/auth/login').length, loginCount)
 await clickHome(view)
 await click(view, '로그아웃')
@@ -312,6 +335,184 @@ await act(async () => finishProfile(Response.json(user)))
 assert.ok(screen(view).includes('첫 의견'))
 await unmount(view)
 console.log('PASS cancellation on page navigation')
+
+const sessionKey = 'notecam:session:v1:http://127.0.0.1:8000'
+const seedSession = () =>
+  sessionStorage.set(
+    sessionKey,
+    JSON.stringify({
+      accessToken: 'test-token',
+      expiresAt: Date.now() + 3600000,
+    }),
+  )
+
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  const saved = JSON.parse(sessionStorage.get(sessionKey))
+  assert.deepEqual(Object.keys(saved).sort(), ['accessToken', 'expiresAt'])
+  assert.ok(saved.expiresAt > Date.now())
+  assert.ok(!sessionStorage.get(sessionKey).includes('not-for-storage'))
+  assert.ok(!sessionStorage.get(sessionKey).includes('password-for-test'))
+  await unmount(view)
+  calls = []
+  view = await mount()
+  assert.equal(calls.filter((call) => call.path === '/api/auth/login').length, 0)
+  assert.equal(
+    calls.find((call) => call.path === '/api/auth/me').options.headers.Authorization,
+    'Bearer test-token',
+  )
+  assert.equal(view.root.findAllByProps({ className: 'dashboard-top' }).length, 1)
+  assert.equal(
+    view.root.findAllByType('button').some((node) => text(node.props.children) === '계정 관리'),
+    role === 'admin',
+  )
+  await click(view, '로그아웃')
+  assert.equal(sessionStorage.size, 0)
+  await unmount(view)
+}
+console.log('PASS user/admin reload restoration, token-only storage and logout cleanup')
+
+mockApi()
+seedSession()
+// Even an old or tampered role in storage must not grant administrator UI access.
+sessionStorage.set(
+  sessionKey,
+  JSON.stringify({ ...JSON.parse(sessionStorage.get(sessionKey)), role: 'admin' }),
+)
+let finishRestore
+overrides['GET /api/auth/me'] = () =>
+  new Promise((resolve) => {
+    finishRestore = resolve
+  })
+view = await mount()
+assert.ok(screen(view).includes('로그인 상태를 확인하고 있어요'))
+assert.deepEqual(
+  calls.map((call) => call.path),
+  ['/api/auth/me'],
+)
+await act(async () => finishRestore(Response.json({ id: user.id, role: 'user' })))
+assert.equal(
+  view.root.findAllByType('button').some((node) => text(node.props.children) === '계정 관리'),
+  false,
+)
+await unmount(view)
+console.log('PASS server role verification before rendering protected pages')
+
+mockApi()
+seedSession()
+let restoreSignal
+overrides['GET /api/auth/me'] = (options) => {
+  restoreSignal = options.signal
+  return new Promise((resolve) => {
+    finishRestore = resolve
+  })
+}
+view = await mount()
+await unmount(view)
+assert.equal(restoreSignal.aborted, true)
+await act(async () => finishRestore(Response.json({ detail: 'Late rejection' }, { status: 401 })))
+assert.ok(sessionStorage.has(sessionKey), 'A cancelled restore must not clear a subsequent session')
+console.log('PASS cancelled restoration ignores late authentication responses')
+
+for (const status of [401, 403]) {
+  mockApi()
+  seedSession()
+  overrides['GET /api/auth/me'] = () => Response.json({ detail: 'Rejected' }, { status })
+  view = await mount()
+  assert.equal(sessionStorage.size, 0)
+  assert.ok(view.root.findByProps({ id: 'login-email' }))
+  assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+  assert.deepEqual(
+    calls.map((call) => call.path),
+    ['/api/auth/me'],
+  )
+  await unmount(view)
+}
+
+for (const value of [
+  'broken-json',
+  JSON.stringify({ accessToken: 'test-token', expiresAt: Date.now() - 1 }),
+]) {
+  mockApi()
+  sessionStorage.set(sessionKey, value)
+  view = await mount()
+  assert.equal(sessionStorage.size, 0)
+  assert.equal(calls.length, 0)
+  assert.ok(screen(view).includes('내 카메라 확인하기'))
+  await unmount(view)
+}
+console.log('PASS unauthorized, expired and malformed saved-session cleanup')
+
+mockApi()
+seedSession()
+overrides['GET /api/auth/me'] = () => Response.json({ detail: 'Unavailable' }, { status: 503 })
+view = await mount()
+assert.ok(screen(view).includes('로그인 상태를 확인하지 못했어요'))
+assert.ok(sessionStorage.has(sessionKey))
+assert.deepEqual(
+  calls.map((call) => call.path),
+  ['/api/auth/me'],
+)
+delete overrides['GET /api/auth/me']
+await click(view, '다시 시도')
+assert.equal(view.root.findAllByProps({ className: 'dashboard-top' }).length, 1)
+await unmount(view)
+
+mockApi()
+seedSession()
+overrides['GET /api/auth/me'] = () => Response.json({ detail: 'Unavailable' }, { status: 503 })
+view = await mount()
+await click(view, '다시 로그인')
+assert.equal(sessionStorage.size, 0)
+assert.ok(view.root.findByProps({ id: 'login-email' }))
+await unmount(view)
+console.log('PASS temporary restoration failure retry and explicit sign-in fallback')
+
+const originalNow = Date.now
+const originalAddEventListener = window.addEventListener
+const originalRemoveEventListener = window.removeEventListener
+let focusHandler
+let clock = originalNow()
+try {
+  Date.now = () => clock
+  window.addEventListener = (event, handler) => {
+    if (event === 'focus') focusHandler = handler
+  }
+  window.removeEventListener = (event, handler) => {
+    if (event === 'focus' && focusHandler === handler) focusHandler = null
+  }
+  view = await login()
+  clock += 3600001
+  await act(async () => focusHandler())
+  assert.equal(sessionStorage.size, 0)
+  assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+  await unmount(view)
+} finally {
+  Date.now = originalNow
+  window.addEventListener = originalAddEventListener
+  window.removeEventListener = originalRemoveEventListener
+}
+
+const originalStorage = window.sessionStorage
+try {
+  window.sessionStorage = {
+    getItem() {
+      throw new Error('Storage blocked')
+    },
+    setItem() {
+      throw new Error('Storage blocked')
+    },
+    removeItem() {
+      throw new Error('Storage blocked')
+    },
+  }
+  view = await login()
+  assert.equal(view.root.findAllByProps({ className: 'dashboard-top' }).length, 1)
+  await unmount(view)
+} finally {
+  window.sessionStorage = originalStorage
+}
+console.log('PASS active-session expiry and memory-only login when storage is blocked')
 
 const request = createApiClient('http://127.0.0.1:8000/', 'test-token')
 globalThis.fetch = async () =>

@@ -1,4 +1,5 @@
 import { getNavigation } from './navigation.js'
+import logoHorizontal from '../assets/logo-horizontal.png'
 import './AppLayout.css'
 import '../shared/styles/controls.css'
 
@@ -15,7 +16,7 @@ export default function AppLayout({ user, page, onNavigate, onLogout, onHome, bu
             disabled={busy}
             onClick={onHome}
           >
-            <span aria-hidden="true">⌂</span>우리집 노트캠
+            <img src={logoHorizontal} alt="" width="940" height="220" />
           </button>
           <div className="dashboard-user">
             <span>{admin ? '관리자' : '일반 사용자'}</span>
@@ -42,9 +43,7 @@ export default function AppLayout({ user, page, onNavigate, onLogout, onHome, bu
             </nav>
             <p>{admin ? '계정과 피드백을 관리합니다.' : '내 프로필과 피드백을 관리합니다.'}</p>
           </aside>
-          <main className="dashboard-main" key={page}>
-            {children}
-          </main>
+          <main className="dashboard-main">{children}</main>
         </div>
       </div>
     </div>
