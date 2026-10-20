@@ -1,12 +1,13 @@
 import './Landing.css'
 import laptopHero from '../../assets/notecam-laptop-hero.png'
+import logoHorizontal from '../../assets/logo-horizontal.png'
 
 export default function Landing({ onLogin, onLogout, onHome, isAuthenticated = false }) {
   return (
     <main className="landing-page">
       <nav className="landing-nav">
         <button type="button" className="landing-brand" aria-label="홈으로 이동" onClick={onHome}>
-          <span aria-hidden="true">⌂</span>우리집 노트캠
+          <img src={logoHorizontal} alt="" width="940" height="220" />
         </button>
         <button
           type="button"

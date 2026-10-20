@@ -1,6 +1,6 @@
 export function createFeedbackApi(request) {
   return {
-    list: ({ admin = false, limit = 20, offset = 0, kind = '', status = '' }, signal) => {
+    list: async ({ admin = false, limit = 20, offset = 0, kind = '', status = '' }, signal) => {
       const params = new URLSearchParams({
         limit: String(limit),
         offset: String(offset),
@@ -15,8 +15,32 @@ export function createFeedbackApi(request) {
       }
 
       const path = admin ? '/api/admin/feedback' : '/api/feedback'
+      const page = await request(`${path}?${params}`, { signal })
+      if (!admin || page.items.length === 0) return page
 
-      return request(`${path}?${params}`, { signal })
+      const missingAuthors = new Set(page.items.map((item) => item.user_id))
+      const nicknames = new Map()
+      const pageSize = 100
+      let userOffset = 0
+
+      while (missingAuthors.size > 0) {
+        const users = await request(`/api/admin/users?limit=${pageSize}&offset=${userOffset}`, {
+          signal,
+        })
+        for (const user of users.items) {
+          if (missingAuthors.delete(user.id)) nicknames.set(user.id, user.display_name)
+        }
+        userOffset += pageSize
+        if (users.items.length === 0 || userOffset >= users.total) break
+      }
+
+      return {
+        ...page,
+        items: page.items.map((item) => ({
+          ...item,
+          author_nickname: nicknames.get(item.user_id) ?? null,
+        })),
+      }
     },
 
     create: ({ title, kind, content }) =>

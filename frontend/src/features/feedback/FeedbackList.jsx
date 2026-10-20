@@ -50,7 +50,11 @@ export default function FeedbackList({
                 </span>
               </div>
 
-              {adminView && <div className="feedback-meta">작성자: {item.user_id}</div>}
+              {adminView && (
+                <div className="feedback-meta">
+                  닉네임: {item.author_nickname?.trim() || '닉네임 없음'}
+                </div>
+              )}
 
               <p className="feedback-copy">{item.content}</p>
 
