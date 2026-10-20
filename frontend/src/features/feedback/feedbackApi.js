@@ -16,22 +16,28 @@ export function createFeedbackApi(request) {
 
       const path = admin ? '/api/admin/feedback' : '/api/feedback'
       const page = await request(`${path}?${params}`, { signal })
-      if (!admin || page.items.length === 0) return page
+      if (page.items.length === 0) return page
 
-      const missingAuthors = new Set(page.items.map((item) => item.user_id))
       const nicknames = new Map()
-      const pageSize = 100
-      let userOffset = 0
+      // [UI-02] 기능·역할: 조회 권한에 맞는 작성자 이름 연결. 수행 이유: 내 피드백은 본인 프로필만 조회하고 기존 관리자 전체 조회는 유지합니다.
+      if (admin) {
+        const missingAuthors = new Set(page.items.map((item) => item.user_id))
+        const pageSize = 100
+        let userOffset = 0
 
-      while (missingAuthors.size > 0) {
-        const users = await request(`/api/admin/users?limit=${pageSize}&offset=${userOffset}`, {
-          signal,
-        })
-        for (const user of users.items) {
-          if (missingAuthors.delete(user.id)) nicknames.set(user.id, user.display_name)
+        while (missingAuthors.size > 0) {
+          const users = await request(`/api/admin/users?limit=${pageSize}&offset=${userOffset}`, {
+            signal,
+          })
+          for (const user of users.items) {
+            if (missingAuthors.delete(user.id)) nicknames.set(user.id, user.display_name)
+          }
+          userOffset += pageSize
+          if (users.items.length === 0 || userOffset >= users.total) break
         }
-        userOffset += pageSize
-        if (users.items.length === 0 || userOffset >= users.total) break
+      } else {
+        const profile = await request('/api/users/me', { signal })
+        nicknames.set(profile.id, profile.display_name)
       }
 
       return {

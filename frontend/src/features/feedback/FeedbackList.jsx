@@ -50,11 +50,10 @@ export default function FeedbackList({
                 </span>
               </div>
 
-              {adminView && (
-                <div className="feedback-meta">
-                  닉네임: {item.author_nickname?.trim() || '닉네임 없음'}
-                </div>
-              )}
+              {/* [UI-01] 기능·역할: 작성자 닉네임 공통 표시. 수행 이유: 일반 사용자와 관리자 내 피드백도 같은 위치·표기 방식으로 작성자를 확인합니다. */}
+              <div className="feedback-meta">
+                닉네임: {item.author_nickname?.trim() || '닉네임 없음'}
+              </div>
 
               <p className="feedback-copy">{item.content}</p>
 
