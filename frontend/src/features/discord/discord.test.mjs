@@ -321,6 +321,7 @@ test('login button suppresses double submission and callback finishes once', asy
     tree = create(
       h(Login, {
         api: {
+          config: async () => ({ auth_ready: true }),
           start: () => {
             starts++
             return wait.promise

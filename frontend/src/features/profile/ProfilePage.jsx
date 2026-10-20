@@ -16,6 +16,7 @@ function ProfileDetails({
   message,
   onSave,
   clearSaveFeedback,
+  connections,
 }) {
   const [avatarMessage, setAvatarMessage] = useState('')
   const [avatarStorageError, setAvatarStorageError] = useState(false)
@@ -145,15 +146,22 @@ function ProfileDetails({
           {avatarMessage}
         </p>
       </section>
+      {connections}
     </div>
   )
 }
 
-export default function ProfilePage({ profile, avatarId, onChooseAvatar, onBusyChange }) {
+export default function ProfilePage({
+  profile,
+  avatarId,
+  onChooseAvatar,
+  onBusyChange,
+  connections,
+}) {
   useNavigationLock(profile.busy, onBusyChange)
   return (
     <div className="profile-content">
-      <PageHeading title="나의 프로필" description="프로필 이미지를 선택하고 닉네임을 관리해요." />
+      <PageHeading title="나의 프로필" description="프로필과 계정 연결·알림 설정을 관리해요." />
       <ResourceState loading={profile.loading} error={profile.error} onRetry={profile.refresh}>
         {profile.data && (
           <ProfileDetails
@@ -166,6 +174,7 @@ export default function ProfilePage({ profile, avatarId, onChooseAvatar, onBusyC
             message={profile.message}
             onSave={profile.save}
             clearSaveFeedback={profile.clearSaveFeedback}
+            connections={connections}
           />
         )}
       </ResourceState>

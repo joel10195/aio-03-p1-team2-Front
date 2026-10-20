@@ -26,7 +26,6 @@ body {
   border: 1px solid #e1e8e2;
   border-radius: 20px;
   background: #fff;
-  box-shadow: 0 16px 48px rgb(30 60 40 / 7%);
 }
 
 .login-card h1 {
@@ -82,6 +81,31 @@ body {
   background: #2c5e3d;
 }
 
+.login-social {
+  margin-top: 20px;
+}
+
+.login-card .login-switch {
+  margin-top: 12px;
+}
+
+.login-divider {
+  margin: 0 0 16px;
+  color: #6c776f;
+  font-size: 14px;
+  text-align: center;
+}
+
+.login-card button.discord-login-button {
+  border: 1px solid #d6dfd8;
+  background: #fff;
+  color: #23352a;
+}
+
+.login-card button.discord-login-button:hover:not(:disabled) {
+  background: #f2f6f3;
+}
+
 .login-card button.login-brand {
   display: block;
   width: auto;
@@ -119,7 +143,7 @@ body {
 
 .login-notice {
   margin: 24px 0 0;
-  color: #778179;
+  color: #637067;
   font-size: 12px;
   text-align: center;
   line-height: 1.6;

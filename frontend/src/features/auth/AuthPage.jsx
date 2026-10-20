@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import AuthForm from './AuthForm.jsx'
 import './Login.css'
 
-export default function AuthPage({ auth, onHome }) {
+export default function AuthPage({ auth, onHome, socialLogin }) {
   const { mode, busy, switchMode } = auth
+  const [socialBusy, setSocialBusy] = useState(false)
   return (
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
@@ -11,7 +13,7 @@ export default function AuthPage({ auth, onHome }) {
           className="login-brand"
           aria-label="NoteCam 홈으로 이동"
           onClick={onHome}
-          disabled={busy}
+          disabled={busy || socialBusy}
         >
           NoteCam
         </button>
@@ -23,12 +25,18 @@ export default function AuthPage({ auth, onHome }) {
             : 'NoteCam에서 사용할 계정을 만들어 주세요.'}
         </p>
 
-        <AuthForm auth={auth} />
+        <AuthForm auth={auth} disabled={socialBusy} />
+        {mode === 'login' && socialLogin && (
+          <div className="login-social">
+            <p className="login-divider">또는</p>
+            {socialLogin({ disabled: busy, onBusyChange: setSocialBusy })}
+          </div>
+        )}
         <button
           type="button"
           className="login-switch"
           onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
-          disabled={busy}
+          disabled={busy || socialBusy}
         >
           {mode === 'login' ? '회원가입' : '로그인으로 돌아가기'}
         </button>
