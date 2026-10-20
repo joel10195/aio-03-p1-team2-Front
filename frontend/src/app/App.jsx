@@ -13,6 +13,7 @@ import LivePage from '../features/live/LivePage.jsx'
 import OverviewPage from '../features/overview/OverviewPage.jsx'
 import EventsPage from '../features/events/EventsPage.jsx'
 import EventDetailDialog from '../features/events/EventDetailDialog.jsx'
+import AdminCameraPage from '../features/events/AdminCameraPage.jsx'
 import FeedbackPage from '../features/feedback/FeedbackPage.jsx'
 import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
@@ -64,6 +65,12 @@ function AuthenticatedApp({
 
   let content
   switch (page) {
+    case 'admin-cameras':
+      content =
+        session.user.role === 'admin' ? (
+          <AdminCameraPage request={visionRequest} onUnauthorized={onUnauthorized} />
+        ) : null
+      break
     case 'profile':
       content = (
         <ProfilePage

@@ -1,6 +1,7 @@
 import AnalysisResults from '../../shared/components/AnalysisResults'
 import { useEffect, useRef, useState } from 'react'
 import Dialog from '../../shared/components/Dialog'
+import AdminAnalysisHistory from './AdminAnalysisHistory.jsx'
 
 const analysisLabels = {
   collecting: '촬영 중',
@@ -15,7 +16,7 @@ function Tag({ tone = '', children }) {
   return <span className={`tag ${tone}`.trim()}>{children}</span>
 }
 
-function EvidencePhoto({ request, photo }) {
+function EvidencePhoto({ request, photo, apiPrefix }) {
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -24,7 +25,7 @@ function EvidencePhoto({ request, photo }) {
     const controller = new AbortController()
     let objectUrl
     setError('')
-    request(`/api/motion/photos/${photo.id}/content`, {
+    request(`${apiPrefix}/photos/${photo.id}/content`, {
       signal: controller.signal,
       responseType: 'blob',
     })
@@ -40,7 +41,7 @@ function EvidencePhoto({ request, photo }) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [request, photo.id, photo.upload_status, retry])
+  }, [request, photo.id, photo.upload_status, retry, apiPrefix])
   return (
     <figure className="evidence-photo">
       {photo.upload_status !== 'ready' ? (
@@ -64,7 +65,12 @@ function EvidencePhoto({ request, photo }) {
   )
 }
 
-export default function EventDetailDialog({ request, eventId, onClose }) {
+export default function EventDetailDialog({
+  request,
+  eventId,
+  onClose,
+  apiPrefix = '/api/motion',
+}) {
   const [analysis, setAnalysis] = useState(null)
   const [parts, setParts] = useState([])
   const [selectedPart, setSelectedPart] = useState(null)
@@ -82,8 +88,8 @@ export default function EventDetailDialog({ request, eventId, onClose }) {
     async function load() {
       try {
         const [result, rows] = await Promise.all([
-          request(`/api/motion/events/${eventId}/analysis`, { signal: controller.signal }),
-          request(`/api/motion/events/${eventId}/parts?limit=20`, { signal: controller.signal }),
+          request(`${apiPrefix}/events/${eventId}/analysis`, { signal: controller.signal }),
+          request(`${apiPrefix}/events/${eventId}/parts?limit=20`, { signal: controller.signal }),
         ])
         if (controller.signal.aborted) return
         setAnalysis(result)
@@ -106,7 +112,7 @@ export default function EventDetailDialog({ request, eventId, onClose }) {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [request, eventId, retry])
+  }, [request, eventId, retry, apiPrefix])
 
   useEffect(() => {
     if (!selectedPart) return
@@ -116,7 +122,7 @@ export default function EventDetailDialog({ request, eventId, onClose }) {
     setPartError('')
     async function load() {
       try {
-        const data = await request(`/api/motion/parts/${selectedPart}`, {
+        const data = await request(`${apiPrefix}/parts/${selectedPart}`, {
           signal: controller.signal,
         })
         if (controller.signal.aborted) return
@@ -133,7 +139,7 @@ export default function EventDetailDialog({ request, eventId, onClose }) {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [request, selectedPart, retry])
+  }, [request, selectedPart, retry, apiPrefix])
 
   useEffect(() => {
     // 추가 묶음 요청도 모달을 닫을 때 취소합니다.
@@ -146,7 +152,7 @@ export default function EventDetailDialog({ request, eventId, onClose }) {
     setMoreLoading(true)
     try {
       const after = parts.at(-1)?.part_index || 0
-      const rows = await request(`/api/motion/events/${eventId}/parts?after=${after}&limit=20`, {
+      const rows = await request(`${apiPrefix}/events/${eventId}/parts?after=${after}&limit=20`, {
         signal: controller.signal,
       })
       if (!controller.signal.aborted) {
@@ -234,10 +240,18 @@ export default function EventDetailDialog({ request, eventId, onClose }) {
             </p>
             <div className="evidence-grid">
               {part.photos.map((photo) => (
-                <EvidencePhoto key={photo.id} request={request} photo={photo} />
+                <EvidencePhoto
+                  key={photo.id}
+                  request={request}
+                  photo={photo}
+                  apiPrefix={apiPrefix}
+                />
               ))}
             </div>
           </>
+        )}
+        {apiPrefix === '/api/admin' && selectedPart && (
+          <AdminAnalysisHistory key={selectedPart} request={request} partId={selectedPart} />
         )}
       </div>
     </Dialog>

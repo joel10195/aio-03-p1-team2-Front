@@ -26,8 +26,12 @@
   font-size: 18px;
 }
 .workspace .notification-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--subtle);

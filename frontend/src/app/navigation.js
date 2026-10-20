@@ -10,6 +10,7 @@ const userMenu = [
 ]
 const adminMenu = [
   ...common,
+  { id: 'admin-cameras', label: '카메라 기록' },
   { id: 'admin-overview', label: '운영현황' },
   { id: 'admin-events', label: '감사 로그' },
   { id: 'feedback', label: '고객 피드백 관리' },

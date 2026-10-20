@@ -816,6 +816,161 @@ console.log(
   'PASS notification setting, SSE chunk parsing, global popup, deduplication, event/read action and logout cleanup',
 )
 
+view = await login('user')
+assert.equal(
+  view.root.findAllByType('button').filter((node) => text(node.props.children) === '카메라 기록')
+    .length,
+  0,
+)
+await unmount(view)
+
+view = await login('admin')
+const cameraId = '11111111-1111-4111-8111-111111111111'
+const ownerId = '22222222-2222-4222-8222-222222222222'
+overrides['GET /api/admin/users'] = (_options, url) =>
+  Response.json({
+    items:
+      url.searchParams.get('offset') === '0'
+        ? [{ ...user }]
+        : [{ id: ownerId, email: 'camera-owner@example.com' }],
+    total: 101,
+  })
+const adminEventId = 'c'.repeat(32) + '_e000001'
+const partId = '33333333-3333-4333-8333-333333333333'
+const photoId = '44444444-4444-4444-8444-444444444444'
+const analysisId = '55555555-5555-4555-8555-555555555555'
+const adminQuestions = [
+  { id: '66666666-6666-4666-8666-666666666666', question: '다른 사용자 카메라에 사람이 있나요?' },
+]
+const adminResult = {
+  items: [
+    {
+      question_id: adminQuestions[0].id,
+      verdict: 'confirmed',
+      summary: '사람이 들어오는 모습이 확인됩니다.',
+    },
+  ],
+}
+const adminRecord = {
+  id: analysisId,
+  part_id: partId,
+  origin: 'auto',
+  model_name: 'gemini-test',
+  status: 'succeeded',
+  questions: adminQuestions,
+  result: adminResult,
+  created_at: user.created_at,
+  finished_at: user.created_at,
+  latency_ms: 1200,
+}
+overrides['GET /api/admin/cameras'] = (_options, url) =>
+  Response.json(
+    url.searchParams.get('offset') === '20'
+      ? []
+      : url.searchParams.get('user_id')
+        ? [{ id: cameraId, owner_id: ownerId, name: '다른 사용자의 거실' }]
+        : Array.from({ length: 20 }, (_, index) => ({
+            id: index === 0 ? cameraId : `camera-${index}`,
+            owner_id: ownerId,
+            name: `사용자 카메라 ${index}`,
+          })),
+  )
+overrides[`GET /api/admin/cameras/${cameraId}/events`] = () =>
+  Response.json([
+    {
+      id: adminEventId,
+      detected_at: user.created_at,
+      analysis_status: 'succeeded',
+      questions: adminQuestions,
+      result: adminResult,
+    },
+  ])
+overrides[`GET /api/admin/events/${adminEventId}/analysis`] = () =>
+  Response.json({ ...adminRecord, event_id: adminEventId })
+overrides[`GET /api/admin/events/${adminEventId}/parts`] = () =>
+  Response.json([{ id: partId, part_index: 1 }])
+overrides[`GET /api/admin/parts/${partId}`] = () =>
+  Response.json({
+    metadata: { start_sec: 0, end_sec: 5, context_complete: true, evidence_complete: true },
+    photos: [{ id: photoId, sequence_no: 1, timestamp_sec: 1, upload_status: 'ready' }],
+  })
+overrides[`GET /api/admin/photos/${photoId}/content`] = () =>
+  new Response(new Blob(['photo'], { type: 'image/jpeg' }))
+overrides[`GET /api/admin/parts/${partId}/analyses`] = () => Response.json([adminRecord])
+overrides[`GET /api/admin/analyses/${analysisId}`] = () => Response.json(adminRecord)
+await click(view, '카메라 기록')
+assert.ok(screen(view).includes('사용자 카메라 0'))
+assert.ok(
+  text(view.root.findByProps({ 'aria-label': '카메라 소유 사용자 선택' })).includes(
+    `camera-owner@example.com · ${ownerId}`,
+  ),
+)
+assert.ok(
+  calls.some((call) => call.path === '/api/admin/users' && call.query.get('offset') === '100'),
+)
+assert.ok(
+  view.root
+    .findByProps({ 'aria-label': '관리자 카메라 목록' })
+    .findAllByType('td')
+    .some((cell) => text(cell) === 'camera-owner@example.com'),
+)
+await click(view, '다음 카메라')
+assert.ok(screen(view).includes('조회된 카메라가 없습니다.'))
+assert.ok(
+  calls.some((call) => call.path === '/api/admin/cameras' && call.query.get('offset') === '20'),
+)
+await click(view, '이전 카메라')
+await change(view, { 'aria-label': '카메라 소유 사용자 선택' }, ownerId)
+await submit(view)
+assert.ok(
+  calls.some((call) => call.path === '/api/admin/cameras' && call.query.get('user_id') === ownerId),
+)
+await click(view, '다른 사용자의 거실 기록 보기')
+assert.ok(screen(view).includes(adminResult.items[0].summary))
+await click(view, `${adminEventId} 사건 상세 보기`)
+assert.ok(screen(view).includes(adminQuestions[0].question))
+assert.ok(
+  view.root
+    .findAllByType('img')
+    .some((node) => node.props.alt === '감지 사진 1' && node.props.src.startsWith('blob:')),
+)
+assert.ok(
+  calls.some(
+    (call) =>
+      call.path === `/api/admin/photos/${photoId}/content` &&
+      call.options.headers.Authorization === 'Bearer test-token',
+  ),
+)
+const history = view.root.findByProps({ 'aria-label': 'Gemini 분석 이력' })
+await act(async () =>
+  history
+    .findAllByType('button')
+    .find((node) => text(node.props.children).startsWith('자동'))
+    .props.onClick(),
+)
+assert.ok(screen(view).includes('gemini-test'))
+assert.ok(calls.some((call) => call.path === `/api/admin/analyses/${analysisId}`))
+assert.ok(
+  !calls.some(
+    (call) =>
+      call.path.startsWith('/api/motion/photos/') ||
+      call.path.startsWith(`/api/motion/events/${adminEventId}`),
+  ),
+  'Other users evidence must use admin endpoints',
+)
+await act(async () => view.root.findByProps({ 'aria-label': '창 닫기' }).props.onClick())
+overrides['GET /api/admin/cameras'] = () =>
+  Response.json({ detail: '관리자 권한이 필요합니다.' }, { status: 403 })
+await submit(view)
+assert.ok(screen(view).includes('관리자 권한이 필요합니다.'))
+overrides['GET /api/admin/cameras'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
+await click(view, '다시 시도')
+assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+await unmount(view)
+console.log(
+  'PASS admin camera pagination/owner filter, other-user events/photos/analysis history and authorization errors',
+)
+
 const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(
   (verdict, index) => ({
     question_id: `00000000-0000-4000-8000-00000000000${index}`,
