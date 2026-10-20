@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createAuthApi } from './authApi.js'
 import { API_BASE_URL } from '../../shared/api/config.js'
+import { clearSession, readSession, saveSession } from './sessionStorage.js'
 
 const api = createAuthApi(API_BASE_URL)
 
@@ -14,8 +15,15 @@ export function useAuth() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [expiresAt, setExpiresAt] = useState(null)
+  const [restoring, setRestoring] = useState(true)
+  const [restoreError, setRestoreError] = useState('')
+  const [restoreRevision, setRestoreRevision] = useState(0)
+  const restoreController = useRef(null)
 
   const logout = useCallback(() => {
+    clearSession(API_BASE_URL)
+    setExpiresAt(null)
     setSession(null)
     setShowLogin(false)
     setPassword('')
@@ -24,6 +32,8 @@ export function useAuth() {
   }, [])
 
   const handleUnauthorized = useCallback(() => {
+    clearSession(API_BASE_URL)
+    setExpiresAt(null)
     setSession(null)
     setShowLogin(true)
     setMode('login')
@@ -31,6 +41,75 @@ export function useAuth() {
     setPassword('')
     setError('로그인이 만료되었습니다. 다시 로그인해 주세요.')
   }, [])
+
+  useEffect(() => {
+    const saved = readSession(API_BASE_URL)
+    if (!saved) {
+      setRestoring(false)
+      setRestoreError('')
+      return undefined
+    }
+    const controller = new AbortController()
+    restoreController.current = controller
+    setRestoring(true)
+    setRestoreError('')
+    api
+      .me(saved.accessToken, controller.signal)
+      .then((user) => {
+        if (controller.signal.aborted) return
+        if (!user?.id || !['user', 'admin'].includes(user.role) || saved.expiresAt <= Date.now()) {
+          handleUnauthorized()
+          return
+        }
+        setSession({ accessToken: saved.accessToken, user })
+        setExpiresAt(saved.expiresAt)
+        setShowLogin(true)
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        if (err.status === 401 || err.status === 403) handleUnauthorized()
+        else
+          setRestoreError(
+            '로그인 상태를 확인하지 못했어요. 서버 연결을 확인하고 다시 시도해 주세요.',
+          )
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRestoring(false)
+      })
+    return () => controller.abort()
+  }, [restoreRevision, handleUnauthorized])
+
+  useEffect(() => {
+    if (!session || !expiresAt) return undefined
+    let timer
+    const checkExpiry = () => {
+      clearTimeout(timer)
+      const remaining = expiresAt - Date.now()
+      if (remaining <= 0) handleUnauthorized()
+      else timer = setTimeout(checkExpiry, Math.min(remaining, 2147483647))
+    }
+    checkExpiry()
+    window.addEventListener?.('focus', checkExpiry)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener?.('focus', checkExpiry)
+    }
+  }, [session, expiresAt, handleUnauthorized])
+
+  function retryRestore() {
+    setRestoring(true)
+    setRestoreError('')
+    setRestoreRevision((value) => value + 1)
+  }
+
+  function discardRestore() {
+    restoreController.current?.abort()
+    clearSession(API_BASE_URL)
+    setRestoring(false)
+    setRestoreError('')
+    setShowLogin(true)
+    switchMode('login')
+  }
 
   function switchMode(nextMode) {
     setMode(nextMode)
@@ -50,6 +129,7 @@ export function useAuth() {
     try {
       // 1. 이메일과 비밀번호로 로그인
       const tokens = await api.login(email.trim(), password)
+      const receivedAt = Date.now()
 
       if (!tokens?.access_token) {
         throw new Error('로그인 토큰을 받지 못했습니다.')
@@ -63,6 +143,7 @@ export function useAuth() {
       }
 
       setPassword('')
+      setExpiresAt(saveSession(API_BASE_URL, tokens, receivedAt))
       setSession({
         accessToken: tokens.access_token,
         user,
@@ -116,6 +197,10 @@ export function useAuth() {
   }
 
   return {
+    restoring,
+    restoreError,
+    retryRestore,
+    discardRestore,
     session,
     showLogin,
     setShowLogin,
