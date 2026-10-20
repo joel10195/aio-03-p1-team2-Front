@@ -60,13 +60,12 @@ export default function FeedbackEditor({ editor, form, setForm, busy, onSubmit, 
                   })
                 }
               >
-                {Object.entries(FEEDBACK_KINDS)
-                  .filter(([value]) => value !== 'accurate' || form.kind === 'accurate')
-                  .map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
+                {/* [UI-04] 기능·역할: 작성·수정 시 전체 피드백 유형 제공. 수행 이유: 정확한 감지 평가도 신규 작성과 다른 유형에서 변경할 때 선택할 수 있어야 합니다. */}
+                {Object.entries(FEEDBACK_KINDS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
 
               <label htmlFor="feedback-content">내용</label>

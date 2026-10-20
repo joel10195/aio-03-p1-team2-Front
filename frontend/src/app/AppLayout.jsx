@@ -13,6 +13,7 @@ export default function AppLayout({
   onLogout,
   onHome,
   busy,
+  headerActions,
   children,
 }) {
   const admin = user.role === 'admin'
@@ -30,6 +31,7 @@ export default function AppLayout({
             <img src={logoHorizontal} alt="" width="940" height="220" />
           </button>
           <div className="dashboard-user">
+            {headerActions}
             <ProfileShortcut
               profile={profile}
               avatarId={avatarId}

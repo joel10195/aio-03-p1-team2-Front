@@ -86,7 +86,10 @@
   background: #ef5b51;
 }
 .workspace .event-list {
-  padding: 3px 13px 8px;
+  padding: 0 14px;
+}
+.workspace .live-motion-panel > .api-error {
+  margin: 12px 14px;
 }
 .workspace .event {
   display: grid;
@@ -112,6 +115,36 @@
   margin-top: 2px;
   color: var(--muted);
   font-size: 10px;
+}
+.workspace .event-summary {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.workspace .event-summary-head,
+.workspace .event-summary-footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.workspace .event-verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.workspace .event-summary-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.workspace .event-summary-footer {
+  color: var(--muted);
+  font-size: 11px;
 }
 
 /* 분석 결과 표시(실시간 목록·이벤트 로그 공용) */
