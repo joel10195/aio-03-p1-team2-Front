@@ -1,21 +1,35 @@
 import './Landing.css'
 import laptopHero from '../../assets/notecam-laptop-hero.png'
 import logoHorizontal from '../../assets/logo-horizontal.png'
+import ProfileShortcut from '../profile/ProfileShortcut.jsx'
 
-export default function Landing({ onLogin, onLogout, onHome, isAuthenticated = false }) {
+export default function Landing({
+  onLogin,
+  onLogout,
+  onHome,
+  onProfile,
+  isAuthenticated = false,
+  profile,
+  avatarId,
+}) {
   return (
     <main className="landing-page">
       <nav className="landing-nav">
         <button type="button" className="landing-brand" aria-label="홈으로 이동" onClick={onHome}>
           <img src={logoHorizontal} alt="" width="940" height="220" />
         </button>
-        <button
-          type="button"
-          className="landing-login"
-          onClick={isAuthenticated ? onLogout : onLogin}
-        >
-          {isAuthenticated ? '로그아웃' : '로그인'}
-        </button>
+        <div className="landing-nav-actions">
+          {isAuthenticated && (
+            <ProfileShortcut profile={profile} avatarId={avatarId} onClick={onProfile} />
+          )}
+          <button
+            type="button"
+            className="landing-login"
+            onClick={isAuthenticated ? onLogout : onLogin}
+          >
+            {isAuthenticated ? '로그아웃' : '로그인'}
+          </button>
+        </div>
       </nav>
 
       <section className="landing-hero">

@@ -236,9 +236,6 @@
   .dashboard .dashboard-brand img {
     height: 34px;
   }
-  .dashboard-user > span {
-    display: none;
-  }
   .dashboard-layout {
     grid-template-columns: 1fr;
   }
@@ -265,5 +262,19 @@
   }
   .dashboard-heading {
     display: block;
+  }
+}
+@media (max-width: 520px) {
+  .dashboard-top {
+    padding-inline: 8px;
+  }
+  .dashboard .dashboard-brand img {
+    height: 22px;
+  }
+  .dashboard-user {
+    gap: 6px;
+  }
+  .dashboard-user > button:last-child {
+    padding: 6px 8px;
   }
 }

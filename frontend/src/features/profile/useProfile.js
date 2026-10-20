@@ -11,26 +11,32 @@ export function useProfile(client, onUnauthorized) {
   const pending = useRef(false)
 
   async function save(name) {
-    if (pending.current) return
+    if (pending.current) return false
     setSaveError('')
     setMessage('')
     const value = name.trim()
     if (!value || value.length > 40) {
       setSaveError('닉네임은 1~40자로 입력해 주세요.')
-      return
+      return false
     }
     pending.current = true
     setBusy(true)
     try {
       resource.setData(await api.update(value))
       setMessage('프로필을 저장했어요.')
+      return true
     } catch (err) {
       if (err.status === 401) onUnauthorized?.()
       else setSaveError(err.message)
+      return false
     } finally {
       pending.current = false
       setBusy(false)
     }
   }
-  return { ...resource, busy, saveError, message, save }
+  function clearSaveFeedback() {
+    setSaveError('')
+    setMessage('')
+  }
+  return { ...resource, busy, saveError, message, save, clearSaveFeedback }
 }

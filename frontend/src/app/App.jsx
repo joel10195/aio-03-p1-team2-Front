@@ -7,6 +7,8 @@ import AuthPage from '../features/auth/AuthPage.jsx'
 import SessionRestore from '../features/auth/SessionRestore.jsx'
 import Landing from '../features/landing/Landing.jsx'
 import ProfilePage from '../features/profile/ProfilePage.jsx'
+import { useProfile } from '../features/profile/useProfile.js'
+import { readProfileAvatar, saveProfileAvatar } from '../features/profile/profileAvatars.js'
 import LivePage from '../features/live/LivePage.jsx'
 import OverviewPage from '../features/overview/OverviewPage.jsx'
 import EventsPage from '../features/events/EventsPage.jsx'
@@ -16,14 +18,20 @@ import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
 import { getDefaultPage } from './navigation.js'
 
-function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
-  const [page, setPage] = useState(() => getDefaultPage(session.user.role))
+function AuthenticatedApp({
+  session,
+  client,
+  profile,
+  avatarId,
+  onChooseAvatar,
+  page,
+  onNavigate,
+  onLogout,
+  onUnauthorized,
+  onHome,
+}) {
   const [busy, setBusy] = useState(false)
   const [selectedEventId, setSelectedEventId] = useState(null)
-  const client = useMemo(
-    () => createApiClient(API_BASE_URL, session.accessToken),
-    [session.accessToken],
-  )
   // 비전 API는 사진 업로드(FormData)와 증거 사진(blob)을 다루기 때문에 전용 request를 씁니다.
   const visionRequest = useMemo(
     () => createRequest({ baseUrl: API_BASE_URL, token: session.accessToken }),
@@ -33,7 +41,7 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
 
   function navigate(next) {
     setSelectedEventId(null)
-    setPage(next)
+    onNavigate(next)
   }
 
   function selectEvent(id) {
@@ -43,7 +51,14 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   let content
   switch (page) {
     case 'profile':
-      content = <ProfilePage {...props} />
+      content = (
+        <ProfilePage
+          profile={profile}
+          avatarId={avatarId}
+          onChooseAvatar={onChooseAvatar}
+          onBusyChange={setBusy}
+        />
+      )
       break
     case 'status':
     case 'admin-overview':
@@ -66,6 +81,8 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   return (
     <AppLayout
       user={session.user}
+      profile={profile.data}
+      avatarId={avatarId}
       page={page}
       onNavigate={navigate}
       onLogout={onLogout}
@@ -93,6 +110,66 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   )
 }
 
+function AuthenticatedShell({
+  session,
+  showHome,
+  onLogout,
+  onUnauthorized,
+  onHome,
+  onEnterService,
+}) {
+  const client = useMemo(
+    () => createApiClient(API_BASE_URL, session.accessToken),
+    [session.accessToken],
+  )
+  const profile = useProfile(client, onUnauthorized)
+  const [avatarId, setAvatarId] = useState(() => readProfileAvatar(session.user.id))
+  const [page, setPage] = useState(() => getDefaultPage(session.user.role))
+
+  function chooseAvatar(choice) {
+    setAvatarId(choice.id)
+    return saveProfileAvatar(session.user.id, choice.id)
+  }
+
+  function goHome() {
+    setPage(getDefaultPage(session.user.role))
+    onHome()
+  }
+
+  function enterService(nextPage = getDefaultPage(session.user.role)) {
+    setPage(nextPage)
+    onEnterService()
+  }
+
+  if (showHome)
+    return (
+      <Landing
+        onLogin={() => enterService()}
+        onLogout={onLogout}
+        onHome={goHome}
+        onProfile={() => enterService('profile')}
+        isAuthenticated
+        profile={profile.data}
+        avatarId={avatarId}
+      />
+    )
+
+  return (
+    <AuthenticatedApp
+      session={session}
+      client={client}
+      profile={profile}
+      avatarId={avatarId}
+      onChooseAvatar={chooseAvatar}
+      page={page}
+      onNavigate={setPage}
+      onLogout={onLogout}
+      onUnauthorized={onUnauthorized}
+      onHome={goHome}
+    />
+  )
+}
+
 export default function App() {
   const auth = useAuth()
   const [showHome, setShowHome] = useState(false)
@@ -114,25 +191,19 @@ export default function App() {
 
   if (auth.restoring || auth.restoreError) return <SessionRestore auth={auth} />
 
-  if (showHome)
-    return (
-      <Landing
-        onLogin={enterService}
-        onLogout={auth.logout}
-        onHome={goHome}
-        isAuthenticated={Boolean(auth.session)}
-      />
-    )
   if (auth.session)
     return (
-      <AuthenticatedApp
+      <AuthenticatedShell
         key={`${auth.session.user.id}:${auth.session.user.role}`}
         session={auth.session}
+        showHome={showHome}
         onLogout={auth.logout}
         onUnauthorized={auth.handleUnauthorized}
         onHome={goHome}
+        onEnterService={enterService}
       />
     )
+  if (showHome) return <Landing onLogin={enterService} onHome={goHome} />
   if (auth.showLogin) return <AuthPage auth={auth} onHome={goHome} />
   return <Landing onLogin={enterService} onHome={goHome} />
 }
