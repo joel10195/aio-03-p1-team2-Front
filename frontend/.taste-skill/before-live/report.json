@@ -1,0 +1,1237 @@
+{
+ "url": "http://localhost:4173/#live",
+ "at": "2026-10-19T06:47:37.033Z",
+ "allow": [],
+ "viewports": [
+  {
+   "width": 1440,
+   "height": 900,
+   "load": "load",
+   "screens": 1,
+   "filled": [
+    0.68
+   ],
+   "motion": {
+    "elements": 0,
+    "css": 0,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 1,
+    "playingVideos": 1
+   },
+   "metrics": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "page": {
+     "height": 900,
+     "screens": 1,
+     "words": 66,
+     "img": 0,
+     "video": 1,
+     "canvas": 0,
+     "svg": 0,
+     "sections": 3,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 1,
+     "videoCount": 1,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [
+      "🔔"
+     ],
+     "videosNoPoster": 1
+    },
+    "hero": {
+     "text": "⌂ 우리집 노트캠",
+     "words": 3,
+     "chars": 9,
+     "lines": 1,
+     "size": 19,
+     "vw": 1.3,
+     "font": "system-ui",
+     "weight": 650,
+     "tracking": 0,
+     "leading": 1.45,
+     "top": 80,
+     "tag": "div",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": null,
+    "headings": [],
+    "headingSummary": {
+     "count": 0,
+     "maxLines": 0,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 0,
+     "medianWords": null,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "system-ui",
+       "share": 1,
+       "mono": false
+      }
+     ],
+     "familyCount": 1,
+     "sizes": [
+      11,
+      12,
+      14,
+      16,
+      19
+     ],
+     "sizeCount": 5,
+     "notLoaded": [],
+     "body": null,
+     "measureChars": null,
+     "max": {
+      "size": 19,
+      "vw": 1.3,
+      "font": "system-ui",
+      "text": "⌂"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.18,
+     "centerShare": 0.2,
+     "smallText": 5
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#ffffff",
+     "bodyBgHsl": {
+      "h": 0,
+      "s": 0,
+      "l": 1
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#f4f7f5",
+       "top": 65,
+       "hsl": {
+        "h": 140,
+        "s": 0.16,
+        "l": 0.96
+       }
+      },
+      {
+       "color": "#ffffff",
+       "top": 251,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 1
+       }
+      },
+      {
+       "color": "#17221c",
+       "top": 252,
+       "hsl": {
+        "h": 147,
+        "s": 0.19,
+        "l": 0.11
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#68766e",
+       "share": 0.69
+      },
+      {
+       "color": "#a56d19",
+       "share": 0.11
+      },
+      {
+       "color": "#1d2923",
+       "share": 0.08
+      },
+      {
+       "color": "#dce5df",
+       "share": 0.07
+      },
+      {
+       "color": "#2f7655",
+       "share": 0.05
+      }
+     ],
+     "button": {
+      "bg": "#e5f2e9",
+      "hsl": {
+       "h": 138,
+       "s": 0.33,
+       "l": 0.92
+      },
+      "fg": "#2f7655"
+     },
+     "lowContrast": [
+      {
+       "text": "로그인 후 카메라 녹화를 시작할 수 있습니다.",
+       "ratio": 4,
+       "need": 4.5,
+       "size": 11,
+       "fg": "#a56d19",
+       "bg": "#fff3d8"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 3,
+     "inHero": 3,
+     "radius": 8,
+     "height": 31,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "일반 사용자",
+      "실시간 보기",
+      "분석 설정"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 0,
+     "shadowOverlay": 0,
+     "shadowSamples": [],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 3,
+     "hairlineSamples": [
+      "header.top 1390px",
+      "aside.sidebar 205px",
+      "div.panel-head 280px"
+     ],
+     "outlinedBoxes": 3,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 3,
+     "boxRadius": 11,
+     "squareMedia": 0,
+     "roundedMedia": 1,
+     "mediaRadius": 11,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "video",
+      "ratio": 0.35
+     }
+    ],
+    "nav": {
+     "links": 0,
+     "fixed": false,
+     "height": 60,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": []
+   },
+   "layout": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "pageH": 900,
+    "margins": {
+     "left": 37,
+     "right": 34
+    },
+    "sections": [],
+    "gaps": [],
+    "h1s": [],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 1126,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 1,
+    "bodySize": 11,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0.11,
+    "voidBox": {
+     "x": 1140,
+     "y": 420,
+     "w": 300,
+     "h": 480
+    }
+   },
+   "app": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "dark": false,
+    "ground": "#ffffff",
+    "sidebar": null,
+    "topbar": null,
+    "canvas": {
+     "left": 37,
+     "right": 24
+    },
+    "hero": {
+     "text": "⌂ 우리집 노트캠",
+     "words": 3,
+     "chars": 9,
+     "lines": 1,
+     "size": 19,
+     "vw": 1.3,
+     "font": "system-ui",
+     "weight": 650,
+     "tracking": 0,
+     "leading": 1.45,
+     "top": 80,
+     "tag": "div",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 1,
+     "firstScreen": 1,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 6,
+     "radii": [
+      [
+       0,
+       3
+      ],
+      [
+       11,
+       2
+      ],
+      [
+       15,
+       1
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 0,
+     "softShadows": 0,
+     "shadowSamples": [],
+     "glass": 0
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 0,
+     "leftAligned": 0,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0.75,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      11,
+      12,
+      14,
+      16,
+      18
+     ]
+    },
+    "title": null,
+    "colourShare": 0.001
+   },
+   "consoleErrors": []
+  },
+  {
+   "width": 768,
+   "height": 1024,
+   "load": "load",
+   "screens": 1,
+   "filled": [
+    0.54
+   ],
+   "motion": {
+    "elements": 0,
+    "css": 0,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 1,
+    "playingVideos": 1
+   },
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "page": {
+     "height": 1024,
+     "screens": 1,
+     "words": 66,
+     "img": 0,
+     "video": 1,
+     "canvas": 0,
+     "svg": 0,
+     "sections": 3,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 1,
+     "videoCount": 1,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [
+      "🔔"
+     ],
+     "videosNoPoster": 1
+    },
+    "hero": {
+     "text": "⌂ 우리집 노트캠",
+     "words": 3,
+     "chars": 9,
+     "lines": 1,
+     "size": 19,
+     "vw": 2.5,
+     "font": "system-ui",
+     "weight": 650,
+     "tracking": 0,
+     "leading": 1.45,
+     "top": 80,
+     "tag": "div",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": null,
+    "headings": [],
+    "headingSummary": {
+     "count": 0,
+     "maxLines": 0,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 0,
+     "medianWords": null,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "system-ui",
+       "share": 1,
+       "mono": false
+      }
+     ],
+     "familyCount": 1,
+     "sizes": [
+      11,
+      12,
+      14,
+      16,
+      19
+     ],
+     "sizeCount": 5,
+     "notLoaded": [],
+     "body": null,
+     "measureChars": null,
+     "max": {
+      "size": 19,
+      "vw": 2.5,
+      "font": "system-ui",
+      "text": "⌂"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.18,
+     "centerShare": 0.2,
+     "smallText": 5
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#ffffff",
+     "bodyBgHsl": {
+      "h": 0,
+      "s": 0,
+      "l": 1
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#f4f7f5",
+       "top": 65,
+       "hsl": {
+        "h": 140,
+        "s": 0.16,
+        "l": 0.96
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#68766e",
+       "share": 0.69
+      },
+      {
+       "color": "#a56d19",
+       "share": 0.11
+      },
+      {
+       "color": "#1d2923",
+       "share": 0.08
+      },
+      {
+       "color": "#dce5df",
+       "share": 0.07
+      },
+      {
+       "color": "#2f7655",
+       "share": 0.05
+      }
+     ],
+     "button": {
+      "bg": "#e5f2e9",
+      "hsl": {
+       "h": 138,
+       "s": 0.33,
+       "l": 0.92
+      },
+      "fg": "#2f7655"
+     },
+     "lowContrast": [
+      {
+       "text": "로그인 후 카메라 녹화를 시작할 수 있습니다.",
+       "ratio": 4,
+       "need": 4.5,
+       "size": 11,
+       "fg": "#a56d19",
+       "bg": "#fff3d8"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 3,
+     "inHero": 3,
+     "radius": 8,
+     "height": 31,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "일반 사용자",
+      "실시간 보기",
+      "분석 설정"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 0,
+     "shadowOverlay": 0,
+     "shadowSamples": [],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 2,
+     "hairlineSamples": [
+      "header.top 718px",
+      "aside.sidebar 205px"
+     ],
+     "outlinedBoxes": 3,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 3,
+     "boxRadius": 11,
+     "squareMedia": 0,
+     "roundedMedia": 1,
+     "mediaRadius": 11,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "video",
+      "ratio": 0.17
+     }
+    ],
+    "nav": {
+     "links": 0,
+     "fixed": false,
+     "height": 60,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": []
+   },
+   "layout": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "pageH": 1024,
+    "margins": {
+     "left": 37,
+     "right": 34
+    },
+    "sections": [],
+    "gaps": [],
+    "h1s": [],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 496,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 1,
+    "bodySize": 11,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "dark": false,
+    "ground": "#ffffff",
+    "sidebar": null,
+    "topbar": null,
+    "canvas": {
+     "left": 37,
+     "right": 24
+    },
+    "hero": {
+     "text": "⌂ 우리집 노트캠",
+     "words": 3,
+     "chars": 9,
+     "lines": 1,
+     "size": 19,
+     "vw": 2.5,
+     "font": "system-ui",
+     "weight": 650,
+     "tracking": 0,
+     "leading": 1.45,
+     "top": 80,
+     "tag": "div",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 1,
+     "firstScreen": 1,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 6,
+     "radii": [
+      [
+       0,
+       3
+      ],
+      [
+       11,
+       2
+      ],
+      [
+       15,
+       1
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 0,
+     "softShadows": 0,
+     "shadowSamples": [],
+     "glass": 0
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 0,
+     "leftAligned": 0,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0.75,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      11,
+      12,
+      14,
+      16,
+      18
+     ]
+    },
+    "title": null,
+    "colourShare": 0.002
+   },
+   "consoleErrors": []
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "load": "load",
+   "screens": 2,
+   "filled": [
+    0.61,
+    0.74
+   ],
+   "motion": {
+    "elements": 0,
+    "css": 0,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 1,
+    "playingVideos": 1
+   },
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "page": {
+     "height": 932,
+     "screens": 1.1,
+     "words": 54,
+     "img": 0,
+     "video": 1,
+     "canvas": 0,
+     "svg": 0,
+     "sections": 3,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 1,
+     "videoCount": 1,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [
+      "🔔"
+     ],
+     "videosNoPoster": 1
+    },
+    "hero": {
+     "text": "⌂ 우리집 노트캠",
+     "words": 3,
+     "chars": 9,
+     "lines": 1,
+     "size": 19,
+     "vw": 4.9,
+     "font": "system-ui",
+     "weight": 650,
+     "tracking": 0,
+     "leading": 1.45,
+     "top": 93,
+     "tag": "div",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": null,
+    "headings": [],
+    "headingSummary": {
+     "count": 0,
+     "maxLines": 0,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 0,
+     "medianWords": null,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "system-ui",
+       "share": 1,
+       "mono": false
+      }
+     ],
+     "familyCount": 1,
+     "sizes": [
+      11,
+      12,
+      14,
+      16,
+      19
+     ],
+     "sizeCount": 5,
+     "notLoaded": [],
+     "body": null,
+     "measureChars": null,
+     "max": {
+      "size": 19,
+      "vw": 4.9,
+      "font": "system-ui",
+      "text": "⌂"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.23,
+     "centerShare": 0.27,
+     "smallText": 4
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#ffffff",
+     "bodyBgHsl": {
+      "h": 0,
+      "s": 0,
+      "l": 1
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#f4f7f5",
+       "top": 79,
+       "hsl": {
+        "h": 140,
+        "s": 0.16,
+        "l": 0.96
+       }
+      },
+      {
+       "color": "#ffffff",
+       "top": 316,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 1
+       }
+      },
+      {
+       "color": "#17221c",
+       "top": 317,
+       "hsl": {
+        "h": 147,
+        "s": 0.19,
+        "l": 0.11
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#68766e",
+       "share": 0.6
+      },
+      {
+       "color": "#a56d19",
+       "share": 0.14
+      },
+      {
+       "color": "#1d2923",
+       "share": 0.1
+      },
+      {
+       "color": "#dce5df",
+       "share": 0.09
+      },
+      {
+       "color": "#2f7655",
+       "share": 0.07
+      }
+     ],
+     "button": {
+      "bg": "#e5f2e9",
+      "hsl": {
+       "h": 138,
+       "s": 0.33,
+       "l": 0.92
+      },
+      "fg": "#2f7655"
+     },
+     "lowContrast": [
+      {
+       "text": "로그인 후 카메라 녹화를 시작할 수 있습니다.",
+       "ratio": 4,
+       "need": 4.5,
+       "size": 11,
+       "fg": "#a56d19",
+       "bg": "#fff3d8"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 3,
+     "inHero": 3,
+     "radius": 8,
+     "height": 31,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "일반 사용자",
+      "실시간 보기",
+      "분석 설정"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 0,
+     "shadowOverlay": 0,
+     "shadowSamples": [],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 3,
+     "hairlineSamples": [
+      "header.top 364px",
+      "aside.sidebar 450px",
+      "div.panel-head 420px"
+     ],
+     "outlinedBoxes": 3,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 3,
+     "boxRadius": 11,
+     "squareMedia": 0,
+     "roundedMedia": 1,
+     "mediaRadius": 11,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "video",
+      "ratio": 0.46
+     }
+    ],
+    "nav": {
+     "links": 0,
+     "fixed": false,
+     "height": 60,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": []
+   },
+   "layout": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "pageH": 932,
+    "margins": {
+     "left": 22,
+     "right": 7
+    },
+    "sections": [
+     {
+      "sel": "section.panel.live-camera-panel",
+      "tag": "section",
+      "top": 316,
+      "height": 424,
+      "words": 4,
+      "media": 1,
+      "middle": 0,
+      "heading": null,
+      "left": 169,
+      "right": 83,
+      "textLeft": 169,
+      "textRight": 83,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section.panel",
+      "tag": "section",
+      "top": 754,
+      "height": 151,
+      "words": 11,
+      "media": 0,
+      "middle": 113,
+      "heading": {
+       "text": "최근 움직임",
+       "size": 14,
+       "tag": "h2"
+      },
+      "left": 42,
+      "right": 0,
+      "textLeft": 42,
+      "textRight": -44,
+      "fullBleed": false,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [],
+    "edgeText": [
+     {
+      "text": "화면 구성 미리보기 · 실시간/이벤트는 비전 API, 나머지는 예시 데이터",
+      "side": "right",
+      "px": 12
+     },
+     {
+      "text": "분석 설정",
+      "side": "right",
+      "px": 7
+     }
+    ],
+    "edges": [
+     {
+      "x": 42,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 1,
+    "bodySize": 12,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "dark": false,
+    "ground": "#ffffff",
+    "sidebar": null,
+    "topbar": null,
+    "canvas": {
+     "left": 22,
+     "right": -64
+    },
+    "hero": {
+     "text": "⌂ 우리집 노트캠",
+     "words": 3,
+     "chars": 9,
+     "lines": 1,
+     "size": 19,
+     "vw": 4.9,
+     "font": "system-ui",
+     "weight": 650,
+     "tracking": 0,
+     "leading": 1.45,
+     "top": 93,
+     "tag": "div",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 1,
+     "firstScreen": 1,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 1,
+     "radii": [
+      [
+       15,
+       1
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 0,
+     "softShadows": 0,
+     "shadowSamples": [],
+     "glass": 0
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 0,
+     "leftAligned": 0,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0.68,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      11,
+      12,
+      14,
+      16,
+      18
+     ]
+    },
+    "title": null,
+    "colourShare": 0.002
+   },
+   "consoleErrors": []
+  }
+ ],
+ "findings": [
+  {
+   "level": "FAIL",
+   "id": "emoji",
+   "width": 1440,
+   "message": "Emoji in the page: 🔔",
+   "fix": "Remove. Use words or real imagery.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "contrast",
+   "width": 1440,
+   "message": "Low-contrast text: \"로그인 후 카메라 녹화를 시작할 수 있습니다.\" 4:1 needs 4.5:1",
+   "fix": "Darken or lighten the text colour.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "no-poster",
+   "width": 1440,
+   "message": "1 clip(s) without a poster.",
+   "fix": "Give every clip a poster frame: in the study of 100 Sites of the Day only 31% had one, and the blank or grey boxes before the clips played were recorded as faults (references/imagery.md §11).",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "tiny-text",
+   "width": 1440,
+   "message": "75% of the text is under 13px.",
+   "fix": "Data and labels read at 13–14px; keep 11–12px for sublines and axis ticks.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "no-title",
+   "width": 1440,
+   "message": "The screen has no h1.",
+   "fix": "Name the screen in an h1 at the top of the canvas (18–28px): \"Overview\", \"Payouts\", the project's name.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "edge-text",
+   "width": 390,
+   "message": "1 text block(s) sit within 12px of the screen edge: \"분석 설정\" (7px from the right)",
+   "fix": "Keep text inside the page margin (16–20px). Only display type deliberately bled past the edge may touch it."
+  }
+ ],
+ "images": [
+  {
+   "viewport": "desktop",
+   "width": 1440,
+   "fold": "/Users/jeong-woncheol/AIO/AIO_TEAM_PROJET_1/aio-03-p1-team2-Front/frontend/.taste-skill/before-live/desktop-fold.jpg",
+   "pages": [
+    "/Users/jeong-woncheol/AIO/AIO_TEAM_PROJET_1/aio-03-p1-team2-Front/frontend/.taste-skill/before-live/desktop-page-01.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "tablet",
+   "width": 768,
+   "fold": "/Users/jeong-woncheol/AIO/AIO_TEAM_PROJET_1/aio-03-p1-team2-Front/frontend/.taste-skill/before-live/tablet-fold.jpg",
+   "pages": [
+    "/Users/jeong-woncheol/AIO/AIO_TEAM_PROJET_1/aio-03-p1-team2-Front/frontend/.taste-skill/before-live/tablet-page-01.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "mobile",
+   "width": 390,
+   "fold": "/Users/jeong-woncheol/AIO/AIO_TEAM_PROJET_1/aio-03-p1-team2-Front/frontend/.taste-skill/before-live/mobile-fold.jpg",
+   "pages": [
+    "/Users/jeong-woncheol/AIO/AIO_TEAM_PROJET_1/aio-03-p1-team2-Front/frontend/.taste-skill/before-live/mobile-page-01.jpg"
+   ],
+   "film": []
+  }
+ ]
+}

@@ -28,4 +28,5 @@ frontend/.taste-skill/
 frontend/skills-lock.json
 
 .agents
-
+*.[jJ][pP][gG]
+fronted/.taste-skill/*

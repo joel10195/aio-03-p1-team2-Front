@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { build } from 'esbuild'
 import { createElement } from 'react'
@@ -49,6 +49,7 @@ let feedback = []
 let account = { ...user }
 let currentRole = 'user'
 globalThis.window = { confirm: () => true }
+globalThis.document = { hidden: false }
 
 function mockApi(role = 'user') {
   calls = []
@@ -61,7 +62,6 @@ function mockApi(role = 'user') {
     const path = parsed.pathname
     const method = options.method || 'GET'
     calls.push({ path, method, options, query: parsed.searchParams })
-    assert.ok(!/motion|vision|gemini|preview-ticket|frames/.test(path), `Out-of-scope API: ${path}`)
     if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     const custom = overrides[`${method} ${path}`]
     if (custom) return custom(options, parsed)
@@ -76,6 +76,7 @@ function mockApi(role = 'user') {
       if (method === 'PATCH') account = { ...account, ...body }
       return Response.json(account)
     }
+    if (path === '/api/motion/events') return Response.json([])
     if (path === '/api/notifications')
       return Response.json({
         items: [{ id: 1, message: '기존 알림', created_at: user.created_at }],
@@ -167,7 +168,9 @@ async function login(role = 'user') {
 }
 
 let view = await login()
-assert.ok(screen(view).includes('실시간 영상은 준비 중입니다'))
+assert.ok(screen(view).includes('실시간 보기'))
+assert.ok(screen(view).includes('녹화 버튼을 눌러 시작하세요.'))
+assert.ok(screen(view).includes('최근 움직임'))
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('첫 의견'))
@@ -207,7 +210,7 @@ delete overrides['PATCH /api/users/me']
 await submit(view)
 assert.equal(account.display_name, '변경 이름')
 await click(view, '이벤트 로그')
-assert.ok(screen(view).includes('준비 중'))
+assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
 await click(view, '로그아웃')
 assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)

@@ -42,9 +42,7 @@ export default function AppLayout({ user, page, onNavigate, onLogout, onHome, bu
             </nav>
             <p>{admin ? '계정과 피드백을 관리합니다.' : '내 프로필과 피드백을 관리합니다.'}</p>
           </aside>
-          <main className="dashboard-main" key={page}>
-            {children}
-          </main>
+          <main className="dashboard-main">{children}</main>
         </div>
       </div>
     </div>
