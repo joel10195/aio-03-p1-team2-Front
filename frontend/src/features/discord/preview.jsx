@@ -20,6 +20,7 @@ function Preview() {
       last_error: null,
     }
     return {
+      config: async () => ({ auth_ready: true }),
       connection: async () => {
         if (variant === 'error')
           throw new Error('연결 정보를 조회하지 못했습니다. 다시 시도해 주세요.')

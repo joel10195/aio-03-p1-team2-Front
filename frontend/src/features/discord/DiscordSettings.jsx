@@ -70,6 +70,46 @@ export default function DiscordSettings({ api, onUnauthorized }) {
         <h2 id="discord-settings-title">Discord 알림</h2>
         <p>선택한 사건 알림을 NoteCam 봇의 개인 DM으로 받아보세요.</p>
       </div>
+      {connection && (
+        <details className="discord-setup" open={!connection.notifications_enabled}>
+          <summary>Discord 알림 연결 방법</summary>
+          <ol>
+            <li>
+              {connection.linked
+                ? 'Discord 계정 연결이 완료됐습니다.'
+                : '아래 ‘Discord 연결’을 눌러 계정을 연결하세요.'}
+            </li>
+            <li>
+              <a
+                href="https://discord.com/oauth2/authorize?client_id=1561992883345817622&scope=bot&permissions=0&integration_type=0"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                NoteCam 봇 추가
+              </a>
+              를 눌러 관리할 수 있는 Discord 서버에 추가하세요.
+            </li>
+            <li>
+              Discord 사용자 설정 → 콘텐츠 및 소셜에서 해당 서버의 다이렉트 메시지를 허용하세요.{' '}
+              <a
+                href="https://support.discord.com/hc/en-us/articles/217916488-Blocking-Privacy-Settings"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                DM 설정 안내
+              </a>
+            </li>
+            <li>
+              아래 ‘테스트 DM 보내기’를 눌러 Discord 개인 메시지에서 수신을 확인한 뒤, ‘Discord 알림
+              받기’를 켜세요.
+            </li>
+          </ol>
+          <p>
+            알림을 켠 뒤 생성된 새 알림부터 받습니다. 봇이 오프라인으로 표시돼도 DM을 받을 수
+            있습니다.
+          </p>
+        </details>
+      )}
       {loading && <p role="status">Discord 연결을 확인하고 있습니다.</p>}
       {error && (
         <p className="discord-error" role="alert">

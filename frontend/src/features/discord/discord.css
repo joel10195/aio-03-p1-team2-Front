@@ -27,6 +27,39 @@
   margin: 24px 0;
   font-size: 14px;
 }
+.discord-setup {
+  margin: 20px 0;
+  padding: 4px 16px;
+  border-radius: 8px;
+  background: #f2f6f3;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.discord-setup summary {
+  padding: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.discord-setup ol {
+  margin: 8px 0 12px;
+  padding-left: 22px;
+}
+.discord-setup li + li {
+  margin-top: 10px;
+}
+.discord-setup a {
+  color: #287743;
+  text-underline-offset: 3px;
+}
+.discord-setup > p {
+  margin: 12px 0 16px;
+  color: #58685e;
+}
+.discord-setup summary:focus-visible,
+.discord-setup a:focus-visible {
+  outline: 2px solid var(--green, #287743);
+  outline-offset: 3px;
+}
 .discord-account dt {
   color: var(--muted, #58685e);
 }

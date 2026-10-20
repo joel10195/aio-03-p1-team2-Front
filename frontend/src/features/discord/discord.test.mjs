@@ -227,6 +227,11 @@ test('settings verify DM before opt-in; failures preserve preference; unlink ref
     await flush()
   })
   assert.equal(tree.root.findByType('input').props.disabled, true)
+  assert.equal(tree.root.findByType('details').props.open, true)
+  const invite = new URL(tree.root.findAllByType('a')[0].props.href)
+  assert.equal(invite.hostname, 'discord.com')
+  assert.equal(invite.searchParams.get('client_id'), '1561992883345817622')
+  assert.equal(invite.searchParams.get('permissions'), '0')
   await act(async () => {
     await button(tree, '테스트 DM 보내기').props.onClick()
     await flush()
@@ -238,6 +243,7 @@ test('settings verify DM before opt-in; failures preserve preference; unlink ref
     await flush()
   })
   assert.equal(tree.root.findByType('input').props.checked, true)
+  assert.equal(tree.root.findByType('details').props.open, false)
   await act(async () => {
     tree.root.findByType('input').props.onChange({ target: { checked: false } })
     await flush()
