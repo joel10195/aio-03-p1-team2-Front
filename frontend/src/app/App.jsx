@@ -4,6 +4,14 @@ import { API_BASE_URL } from '../shared/api/config.js'
 import { createRequest } from '../shared/api/request.js'
 import { useAuth } from '../features/auth/useAuth.js'
 import AuthPage from '../features/auth/AuthPage.jsx'
+import DiscordLoginButton from '../features/discord/DiscordLoginButton.jsx'
+import DiscordSettings from '../features/discord/DiscordSettings.jsx'
+import DiscordCallback from '../features/discord/DiscordCallback.jsx'
+import {
+  createDiscordApi,
+  discordCallbackPath,
+  readDiscordEventLink,
+} from '../features/discord/discordApi.js'
 import SessionRestore from '../features/auth/SessionRestore.jsx'
 import Landing from '../features/landing/Landing.jsx'
 import ProfilePage from '../features/profile/ProfilePage.jsx'
@@ -33,9 +41,11 @@ function AuthenticatedApp({
   onLogout,
   onUnauthorized,
   onHome,
+  discordApi,
+  initialEventId,
 }) {
   const [busy, setBusy] = useState(false)
-  const [selectedEventId, setSelectedEventId] = useState(null)
+  const [selectedEventId, setSelectedEventId] = useState(initialEventId || null)
   // 비전 API는 사진 업로드(FormData)와 증거 사진(blob)을 다루기 때문에 전용 request를 씁니다.
   const visionRequest = useMemo(
     () => createRequest({ baseUrl: API_BASE_URL, token: session.accessToken }),
@@ -78,6 +88,7 @@ function AuthenticatedApp({
           avatarId={avatarId}
           onChooseAvatar={onChooseAvatar}
           onBusyChange={setBusy}
+          connections={<DiscordSettings api={discordApi} onUnauthorized={onUnauthorized} />}
         />
       )
       break
@@ -165,6 +176,8 @@ function AuthenticatedShell({
   onUnauthorized,
   onHome,
   onEnterService,
+  discordApi,
+  entry,
 }) {
   const client = useMemo(
     () => createApiClient(API_BASE_URL, session.accessToken),
@@ -172,7 +185,7 @@ function AuthenticatedShell({
   )
   const profile = useProfile(client, onUnauthorized)
   const [avatarId, setAvatarId] = useState(() => readProfileAvatar(session.user.id))
-  const [page, setPage] = useState(() => getDefaultPage(session.user.role))
+  const [page, setPage] = useState(() => entry.page || getDefaultPage(session.user.role))
 
   function chooseAvatar(choice) {
     setAvatarId(choice.id)
@@ -214,6 +227,8 @@ function AuthenticatedShell({
       onLogout={onLogout}
       onUnauthorized={onUnauthorized}
       onHome={goHome}
+      discordApi={discordApi}
+      initialEventId={entry.eventId}
     />
   )
 }
@@ -221,6 +236,34 @@ function AuthenticatedShell({
 export default function App() {
   const auth = useAuth()
   const [showHome, setShowHome] = useState(false)
+  const [callback, setCallback] = useState(() => window.location?.pathname === discordCallbackPath)
+  const [entry, setEntry] = useState(() => ({
+    eventId: window.location?.href ? readDiscordEventLink(window.location.href) : null,
+  }))
+  const discordApi = useMemo(
+    () => createDiscordApi(API_BASE_URL, auth.session?.accessToken),
+    [auth.session?.accessToken],
+  )
+
+  function leaveCallback() {
+    window.history.replaceState(null, '', '/')
+    setCallback(false)
+    setShowHome(false)
+    auth.setShowLogin(true)
+  }
+
+  async function completeDiscord(result) {
+    if (!result.user_id) throw new Error('Discord 계정 정보를 확인하지 못했습니다.')
+    await auth.acceptSession(result.tokens, result.user_id)
+    setEntry({ page: result.intent === 'link' ? 'profile' : null, eventId: result.eventId })
+    leaveCallback()
+  }
+
+  function logout() {
+    setEntry({})
+    setShowHome(false)
+    auth.logout()
+  }
 
   function goHome() {
     if (!auth.session) {
@@ -239,19 +282,40 @@ export default function App() {
 
   if (auth.restoring || auth.restoreError) return <SessionRestore auth={auth} />
 
+  if (callback)
+    return (
+      <DiscordCallback
+        api={discordApi}
+        onComplete={completeDiscord}
+        onBack={() => {
+          setEntry({ page: auth.session ? 'profile' : null })
+          leaveCallback()
+        }}
+      />
+    )
+
   if (auth.session)
     return (
       <AuthenticatedShell
         key={`${auth.session.user.id}:${auth.session.user.role}`}
         session={auth.session}
         showHome={showHome}
-        onLogout={auth.logout}
+        onLogout={logout}
         onUnauthorized={auth.handleUnauthorized}
         onHome={goHome}
         onEnterService={enterService}
+        discordApi={discordApi}
+        entry={entry}
       />
     )
   if (showHome) return <Landing onLogin={enterService} onHome={goHome} />
-  if (auth.showLogin) return <AuthPage auth={auth} onHome={goHome} />
+  if (auth.showLogin || entry.eventId)
+    return (
+      <AuthPage
+        auth={auth}
+        onHome={goHome}
+        socialLogin={(props) => <DiscordLoginButton api={discordApi} {...props} />}
+      />
+    )
   return <Landing onLogin={enterService} onHome={goHome} />
 }
