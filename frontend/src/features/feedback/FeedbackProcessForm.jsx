@@ -28,7 +28,8 @@ export default function FeedbackProcessForm({ item, form, setForm, focusRef }) {
         ))}
       </select>
 
-      <label htmlFor="admin-note">작성자에게 남길 답변</label>
+      {/* [UI-05] 기능·역할: 관리자 처리 화면의 내부 메모입니다. 수행 이유: 일반 사용자에게 공개하는 답변과 혼동하지 않도록 구분합니다. */}
+      <label htmlFor="admin-note">관리자 메모</label>
 
       <textarea
         id="admin-note"
@@ -40,7 +41,7 @@ export default function FeedbackProcessForm({ item, form, setForm, focusRef }) {
             admin_note: event.target.value,
           })
         }
-        placeholder="작성자가 확인할 답변을 입력해 주세요"
+        placeholder="관리자만 확인할 메모를 입력해 주세요"
       />
     </>
   )

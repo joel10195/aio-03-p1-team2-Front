@@ -57,7 +57,7 @@ export default function LivePage({
     <section hidden={!visible} aria-label="실시간 카메라">
       <PageHeading
         title="실시간 보기"
-        description="내 거실 카메라 화면과 최근 움직임을 확인해요."
+        description="브라우저 카메라 화면과 최근 움직임을 확인해요."
       />
       <div className="live-toolbar" role="group" aria-label="카메라 제어">
         <button
@@ -110,6 +110,11 @@ export default function LivePage({
       )}
       <div className="grid-live live-view">
         <section className="dashboard-panel live-camera-panel">
+          {/* [UI-02] 기능·역할: USER·ADMIN의 기존 카메라 패널에 공통 제목을 표시합니다. 수행 이유: 녹화 연결을 유지하면서 공통 패널 구성을 맞춥니다. */}
+          <div className="panel-head">
+            <h2>카메라 영상</h2>
+            <span className="muted">{camera.device?.label || '브라우저 카메라'}</span>
+          </div>
           <div className="camera-scene">
             <video
               ref={camera.videoRef}
@@ -136,11 +141,13 @@ export default function LivePage({
           </div>
         </section>
         <section className="dashboard-panel live-motion-panel">
-          <div className="page-toolbar">
-            <h2>최근 움직임</h2>
+          <div className="panel-head">
+            <div>
+              <h2>최근 움직임</h2>
+              <p className="panel-subtitle muted">로그인한 사용자 · 최근 5건</p>
+            </div>
             <span className="muted">{eventsLoading ? '조회 중…' : `${events.length}건`}</span>
           </div>
-          <p className="panel-subtitle muted">로그인한 사용자 · 최근 5건</p>
           {eventsError && (
             <p className="api-error" role="alert">
               {eventsError}

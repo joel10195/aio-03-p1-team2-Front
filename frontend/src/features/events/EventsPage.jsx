@@ -7,6 +7,25 @@ import { createEventsApi } from './eventsApi.js'
 import AnalysisResults from '../../shared/components/AnalysisResults.jsx'
 import './events.css'
 
+// [UI-03] 기능·역할: 사용자 사건·관리자 감사 기록의 표 구조를 공유합니다. 수행 이유: 기존 관리자 표 배치를 재사용하면서 서로 다른 조회 API를 유지합니다.
+function LogTable({ label, children }) {
+  return (
+    <section className="dashboard-panel table-panel events-panel" aria-label={label} tabIndex={0}>
+      <table aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">대상</th>
+            <th scope="col">내용</th>
+            <th scope="col">시간</th>
+            <th scope="col">작업</th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </section>
+  )
+}
+
 function AuditLog({ client, onUnauthorized }) {
   const api = useMemo(() => createEventsApi(client), [client])
   const resource = useApiResource(api.auditLogs, onUnauthorized)
@@ -28,30 +47,26 @@ function AuditLog({ client, onUnauthorized }) {
         </button>
       </div>
       <ResourceState loading={resource.loading} error={resource.error} onRetry={resource.refresh}>
-        <section className="dashboard-panel table-panel">
+        <LogTable label="관리자 감사 기록">
           {!resource.data?.items.length ? (
-            <p className="empty">표시할 기록이 없어요.</p>
+            <tr>
+              <td colSpan={4} className="empty-state">
+                표시할 기록이 없어요.
+              </td>
+            </tr>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>대상</th>
-                  <th>동작</th>
-                  <th>시간</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resource.data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.target_type}</td>
-                    <td>{item.action}</td>
-                    <td>{formatDate(item.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            resource.data.items.map((item) => (
+              <tr key={item.id}>
+                <td className="event-target">{item.target_type}</td>
+                <td className="event-summary">{item.action}</td>
+                <td className="event-date">
+                  <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
+                </td>
+                <td>—</td>
+              </tr>
+            ))
           )}
-        </section>
+        </LogTable>
       </ResourceState>
     </>
   )
@@ -108,68 +123,58 @@ function EventsLog({ request, onSelectEvent }) {
           {error}
         </p>
       )}
-      <section className="dashboard-panel table-panel events-panel">
-        <table>
-          <thead>
-            <tr>
-              <th>감지 시각</th>
-              <th>분석 결과</th>
-              <th aria-label="사건 상세 보기" />
+      <LogTable label="내 이벤트 기록">
+        {events.map((item) => {
+          const time = formatDate(item.detected_at)
+          return (
+            <tr key={item.id}>
+              <td className="event-target">{item.id}</td>
+              <td className="event-summary">
+                <AnalysisResults
+                  questions={item.questions}
+                  result={item.result}
+                  status={item.analysis_status}
+                  compact
+                />
+              </td>
+              <td className="event-date">
+                <time dateTime={item.detected_at}>{time}</time>
+              </td>
+              <td className="event-open-cell">
+                <button
+                  className="event-open"
+                  type="button"
+                  onClick={() => onSelectEvent?.(item.id)}
+                  aria-label={`${time} 사건 상세 보기`}
+                  aria-haspopup="dialog"
+                  title="사건 상세 팝업 열기"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m9 5 7 7-7 7" />
+                  </svg>
+                </button>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {events.map((item) => {
-              const time = new Date(item.detected_at).toLocaleString('ko-KR')
-              return (
-                <tr key={item.id}>
-                  <td className="event-date">
-                    <time dateTime={item.detected_at}>{time}</time>
-                  </td>
-                  <td className="event-summary">
-                    <AnalysisResults
-                      questions={item.questions}
-                      result={item.result}
-                      status={item.analysis_status}
-                      compact
-                    />
-                  </td>
-                  <td className="event-open-cell">
-                    <button
-                      className="event-open"
-                      type="button"
-                      onClick={() => onSelectEvent?.(item.id)}
-                      aria-label={`${time} 사건 상세 보기`}
-                      aria-haspopup="dialog"
-                      title="사건 상세 팝업 열기"
-                    >
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="m9 5 7 7-7 7" />
-                      </svg>
-                    </button>
-                  </td>
-                </tr>
-              )
-            })}
-            {!events.length && (
-              <tr>
-                <td colSpan={3} className="empty-state">
-                  {loading ? '사건 조회 중…' : '표시할 이벤트가 없어요.'}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
+          )
+        })}
+        {!events.length && (
+          <tr>
+            <td colSpan={4} className="empty-state">
+              {loading ? '사건 조회 중…' : '표시할 이벤트가 없어요.'}
+            </td>
+          </tr>
+        )}
+      </LogTable>
     </section>
   )
 }

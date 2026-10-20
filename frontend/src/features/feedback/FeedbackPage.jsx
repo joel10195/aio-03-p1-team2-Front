@@ -7,8 +7,9 @@ import FeedbackFilters from './FeedbackFilters.jsx'
 import FeedbackList from './FeedbackList.jsx'
 import './feedback-page.css'
 
-export default function FeedbackPage({ client, user, onUnauthorized, onBusyChange }) {
-  const feedback = useFeedback({ client, user, onUnauthorized })
+export default function FeedbackPage({ client, user, drafts, onUnauthorized, onBusyChange }) {
+  // [UI-07] 기능·역할: 사용자별 피드백 초안을 복원합니다. 수행 이유: 메뉴 이동·취소·다른 항목 편집 후에도 입력을 이어갑니다.
+  const feedback = useFeedback({ client, user, drafts, onUnauthorized })
   useNavigationLock(feedback.busy, onBusyChange)
   const { adminView, isAdmin, busy, editor, message, actionError, page, loading, listError } =
     feedback
@@ -18,7 +19,7 @@ export default function FeedbackPage({ client, user, onUnauthorized, onBusyChang
         title={adminView ? '고객 피드백 관리' : '고객 피드백'}
         description={
           adminView
-            ? '사용자의 의견을 확인하고 처리 상태와 답변을 관리해요.'
+            ? '사용자의 의견을 확인하고 처리 상태와 관리자 메모를 관리해요.'
             : '개선할 점이나 불편한 상황을 알려주세요.'
         }
       />
@@ -91,7 +92,9 @@ export default function FeedbackPage({ client, user, onUnauthorized, onBusyChang
         loading={loading}
         refresh={feedback.refresh}
       />
+      {/* [UI-04] 기능·역할: 로그인 사용자를 공통 표에 전달합니다. 수행 이유: 표 모양과 본인 작업·관리자 메모 권한을 분리합니다. */}
       <FeedbackList
+        user={user}
         page={page}
         loading={loading}
         listError={listError}

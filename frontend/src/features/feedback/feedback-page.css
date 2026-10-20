@@ -62,36 +62,37 @@
   gap: 6px;
 }
 
-.feedback-page .feedback-list {
-  padding: 0 14px;
+/* [UI-04] 기능·역할: USER·ADMIN의 피드백을 여섯 컬럼 표로 표시합니다. 수행 이유: 기존 관리자 표·패널 스타일을 공유하고 좁은 화면에서는 가로로 탐색합니다. */
+.feedback-page .feedback-list table {
+  min-width: 780px;
+  table-layout: fixed;
 }
-
-.feedback-page .feedback-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: start;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--line);
+.feedback-page .feedback-list th:nth-child(1) {
+  width: 17%;
 }
-
-.feedback-page .feedback-item:last-child {
-  border-bottom: 0;
+.feedback-page .feedback-list th:nth-child(2) {
+  width: 15%;
 }
-
-.feedback-page .feedback-detail {
-  min-width: 0;
+.feedback-page .feedback-list th:nth-child(3),
+.feedback-page .feedback-list th:nth-child(5) {
+  width: 12%;
 }
-
+.feedback-page .feedback-list th:nth-child(6) {
+  width: 124px;
+}
+.feedback-page .feedback-list th {
+  background: var(--subtle);
+}
+.feedback-page .feedback-list td {
+  vertical-align: top;
+}
+.feedback-page .feedback-list .feedback-detail,
+.feedback-page .feedback-list .feedback-author {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .feedback-page .feedback-title {
-  overflow-wrap: anywhere;
-}
-
-.feedback-page .feedback-meta {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 11px;
-  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 
 .feedback-page .feedback-copy {
@@ -186,12 +187,6 @@
 }
 
 @media (max-width: 720px) {
-  .feedback-page .feedback-item {
-    grid-template-columns: 1fr;
-  }
-  .feedback-page .feedback-item > .actions {
-    justify-self: end;
-  }
   .feedback-page .feedback-filters label {
     flex: 1 1 120px;
     min-width: 0;

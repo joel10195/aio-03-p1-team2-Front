@@ -20,6 +20,10 @@ export default function FeedbackEditor({ editor, form, setForm, busy, onSubmit, 
               : '피드백 작성'}
         </h2>
       </div>
+      {/* [UI-07] 기능·역할: 닫기 후 입력 유지 범위를 안내합니다. 수행 이유: 취소 버튼을 눌러도 초안이 사라지지 않는 동작을 알립니다. */}
+      <p className="muted">
+        입력은 이번 로그인 동안 유지됩니다. 취소 후 같은 작성·수정 버튼을 누르면 이어 쓸 수 있어요.
+      </p>
       <form className="feedback-form" onSubmit={onSubmit}>
         <fieldset disabled={busy}>
           {editor.type === 'process' ? (

@@ -1,4 +1,14 @@
 /* 실시간 보기: 카메라 영상과 최근 움직임 목록 */
+/* [UI-02] 기능·역할: 역할 공통 영상·움직임 패널의 제목을 정렬합니다. 수행 이유: 기존 관리자 공통 패널 스타일을 재사용합니다. */
+.workspace .live-camera-panel .panel-head,
+.workspace .live-motion-panel .panel-head {
+  justify-content: space-between;
+  gap: 12px;
+}
+.workspace .live-motion-panel .panel-subtitle {
+  margin: 4px 0 0;
+}
+
 .workspace .live-toolbar {
   display: flex;
   justify-content: flex-end;

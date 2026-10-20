@@ -15,8 +15,9 @@ import FeedbackPage from '../features/feedback/FeedbackPage.jsx'
 import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
 import { getDefaultPage } from './navigation.js'
+import { useSessionDrafts } from '../shared/hooks/useSessionDrafts.js'
 
-function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
+function AuthenticatedApp({ session, drafts, onLogout, onUnauthorized, onHome }) {
   const [page, setPage] = useState(() => getDefaultPage(session.user.role))
   const [busy, setBusy] = useState(false)
   const [selectedEventId, setSelectedEventId] = useState(null)
@@ -43,7 +44,7 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
   let content
   switch (page) {
     case 'profile':
-      content = <ProfilePage {...props} />
+      content = <ProfilePage {...props} drafts={drafts} />
       break
     case 'status':
     case 'admin-overview':
@@ -54,7 +55,7 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
       content = <EventsPage {...props} request={visionRequest} onSelectEvent={selectEvent} />
       break
     case 'feedback':
-      content = <FeedbackPage {...props} />
+      content = <FeedbackPage {...props} drafts={drafts} />
       break
     case 'accounts':
       content = session.user.role === 'admin' ? <AccountsPage {...props} /> : null
@@ -95,6 +96,10 @@ function AuthenticatedApp({ session, onLogout, onUnauthorized, onHome }) {
 
 export default function App() {
   const auth = useAuth()
+  // [UI-07] 기능·역할: 프로필·피드백 초안을 페이지 밖에서 보관합니다. 수행 이유: 페이지가 언마운트되어도 같은 로그인 동안 입력을 복원합니다.
+  const drafts = useSessionDrafts(
+    auth.session ? `${auth.session.user.id}:${auth.session.user.role}` : null,
+  )
   const [showHome, setShowHome] = useState(false)
 
   function goHome() {
@@ -128,6 +133,7 @@ export default function App() {
       <AuthenticatedApp
         key={`${auth.session.user.id}:${auth.session.user.role}`}
         session={auth.session}
+        drafts={drafts}
         onLogout={auth.logout}
         onUnauthorized={auth.handleUnauthorized}
         onHome={goHome}
