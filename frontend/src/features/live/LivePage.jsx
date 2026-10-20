@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AnalysisSummary } from '../../shared/components/AnalysisResults'
 import PageHeading from '../../shared/components/PageHeading.jsx'
-import { useMotionCamera } from './useMotionCamera'
 import QuestionSettingsDialog from './QuestionSettingsDialog'
 import './live.css'
 
-export default function LivePage({ request = null, visible = true, onSelectEvent }) {
-  const camera = useMotionCamera(request)
+// [UI-CAM01] 기능·역할: 앱에서 공유한 카메라 세션 표시·제어. 수행 이유: 운영현황과 별도 세션을 생성하지 않고 기존 녹화 동작을 유지합니다.
+export default function LivePage({ request = null, camera, visible = true, onSelectEvent }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [events, setEvents] = useState([])
   const [eventsError, setEventsError] = useState('')

@@ -18,6 +18,7 @@ import ProfilePage from '../features/profile/ProfilePage.jsx'
 import { useProfile } from '../features/profile/useProfile.js'
 import { readProfileAvatar, saveProfileAvatar } from '../features/profile/profileAvatars.js'
 import LivePage from '../features/live/LivePage.jsx'
+import { useMotionCamera } from '../features/live/useMotionCamera.js'
 import OverviewPage from '../features/overview/OverviewPage.jsx'
 import EventsPage from '../features/events/EventsPage.jsx'
 import EventDetailDialog from '../features/events/EventDetailDialog.jsx'
@@ -52,6 +53,8 @@ function AuthenticatedApp({
     [session.accessToken],
   )
   const props = { client, user: session.user, onUnauthorized, onBusyChange: setBusy }
+  // [UI-CAM01] 기능·역할: 실시간 보기·운영현황의 카메라 세션 공유. 수행 이유: 메뉴 이동에도 실제 카메라 ON/OFF를 같은 상태로 표시합니다.
+  const camera = useMotionCamera(visionRequest)
   const notifications = useNotifications({
     client,
     baseUrl: API_BASE_URL,
@@ -100,6 +103,7 @@ function AuthenticatedApp({
           {...props}
           onNavigate={navigate}
           notifications={notifications}
+          cameraState={camera.cameraState}
           onSelectNotification={selectNotification}
           onSelectEvent={selectEvent}
         />
@@ -132,7 +136,12 @@ function AuthenticatedApp({
       headerActions={<NotificationsPanel resource={notifications} onSelect={selectNotification} />}
     >
       {/* 녹화가 페이지 이동에도 유지되도록 LivePage는 언마운트하지 않고 숨김 처리합니다. */}
-      <LivePage request={visionRequest} visible={page === 'live'} onSelectEvent={selectEvent} />
+      <LivePage
+        request={visionRequest}
+        camera={camera}
+        visible={page === 'live'}
+        onSelectEvent={selectEvent}
+      />
       {page !== 'live' && content}
       {notifications.toast && (
         <aside className="notification-toast" role="status" aria-live="polite">

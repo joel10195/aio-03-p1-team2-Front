@@ -15,12 +15,11 @@ const ANALYSIS_STATES = {
   failed: '분석 실패',
   interrupted: '촬영 중단',
 }
-const RUN_STATES = {
-  starting: '준비 중',
-  running: '촬영 중',
-  stopping: '종료 중',
-  stopped: '촬영 종료',
-  failed: '실행 실패',
+const CAMERA_STATES = {
+  on: { label: 'CAMERA ON', tone: 'good', detail: '이 브라우저에서 카메라를 사용하고 있어요.' },
+  off: { label: 'CAMERA OFF', tone: 'muted', detail: '이 브라우저에서 카메라를 사용하지 않아요.' },
+  preparing: { label: '연결 중', tone: 'warn', detail: '카메라 권한·영상 연결을 준비하고 있어요.' },
+  error: { label: '연결 오류', tone: 'error', detail: '카메라 연결을 확인해 주세요.' },
 }
 const VERDICTS = {
   confirmed: { label: '확인됨', tone: 'good' },
@@ -70,7 +69,7 @@ function relativeTime(value, reference) {
 function SummaryCard({
   label,
   icon,
-  resource,
+  resource = {},
   value,
   unit,
   tone = 'neutral',
@@ -83,7 +82,7 @@ function SummaryCard({
     <section
       className={`user-overview-summary${unavailable ? ' is-unavailable' : ''}`}
       aria-label={label}
-      aria-busy={resource.loading}
+      aria-busy={Boolean(resource.loading)}
     >
       <div className="user-overview-card-head">
         <h2>{label}</h2>
@@ -264,24 +263,23 @@ export default function UserOverview({
   onUnauthorized,
   onNavigate,
   notifications,
+  cameraState,
   onSelectNotification,
   onSelectEvent,
 }) {
   const api = useMemo(() => createUserOverviewApi(client), [client])
   // [UI-OV04] 기능·역할: 영역별 로딩·실패 구분. 수행 이유: 한 API가 실패해도 다른 정보를 유지하고 조회 실패를 0건으로 표시하지 않습니다.
   const events = useApiResource(api.events, onUnauthorized)
-  const latestRun = useApiResource(api.latestRun, onUnauthorized)
   const feedback = useApiResource(api.pendingFeedback, onUnauthorized)
   const [expanded, setExpanded] = useState(false)
   const [showAttention, setShowAttention] = useState(false)
   const items = events.data?.items ?? []
   const attention = items.filter(needsAttention)
-  const run = latestRun.data?.run
+  const cameraDisplay = CAMERA_STATES[cameraState.status]
   const recentNotices = notifications.items.slice(0, 5)
 
   function refresh() {
     events.refresh()
-    latestRun.refresh()
     feedback.refresh()
     void notifications.refresh()
   }
@@ -302,7 +300,7 @@ export default function UserOverview({
             type="button"
             className="button"
             aria-label="운영현황 새로고침"
-            disabled={events.loading || latestRun.loading || feedback.loading}
+            disabled={events.loading || feedback.loading}
             onClick={refresh}
           >
             새로고침
@@ -311,29 +309,29 @@ export default function UserOverview({
       </div>
       <div className="metric-grid user-overview-metrics">
         <SummaryCard
-          label="최근 녹화 실행 상태"
+          label="현재 카메라 상태"
           icon="recording"
-          resource={latestRun}
-          value={run ? (RUN_STATES[run.status] ?? '상태 확인 필요') : '녹화 이력 없음'}
-          live={run?.status === 'running'}
-          tone={run?.status === 'running' ? 'good' : run?.status === 'failed' ? 'error' : 'neutral'}
+          value={
+            <span className="user-overview-camera-value" role="status">
+              {cameraDisplay.label}
+            </span>
+          }
+          live={cameraState.status === 'on'}
+          tone={cameraDisplay.tone}
           detail={
-            run ? (
-              <>
-                {latestRun.data.camera?.name || '등록 카메라'}
-                <br />
-                {run.finished_at
-                  ? `종료 ${formatDate(run.finished_at)}`
-                  : run.started_at
-                    ? `시작 ${formatDate(run.started_at)}`
-                    : `요청 ${formatDate(run.requested_at)}`}
-              </>
-            ) : (
-              '아직 녹화를 시작한 기록이 없어요.'
-            )
+            <>
+              {/* [UI-CAM02] 기능·역할: 실제 카메라 트랙 상태 표시. 수행 이유: 다른 기기나 과거 실행의 상태를 현재 카메라 상태로 오인하지 않게 합니다. */}
+              {cameraState.label && (
+                <>
+                  {cameraState.label}
+                  <br />
+                </>
+              )}
+              {cameraState.message || cameraDisplay.detail}
+            </>
           }
         >
-          최근 녹화 실행 기준
+          현재 브라우저의 카메라 사용 기준
         </SummaryCard>
         <SummaryCard
           label="마지막 움직임"

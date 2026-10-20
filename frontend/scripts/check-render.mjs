@@ -259,7 +259,9 @@ async function mount() {
                 this.open = false
               },
             }
-          : null,
+          : element.type === 'video'
+            ? { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {} }
+            : null,
     })
   })
   return view
@@ -293,7 +295,7 @@ await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '알림')
 await click(view, '운영현황')
-assert.ok(screen(view).includes('녹화 이력 없음'))
+assert.ok(screen(view).includes('CAMERA OFF'))
 assert.ok(screen(view).includes('최근 분석 처리 현황'))
 assert.ok(!screen(view).includes('현재 분석 기준'))
 assert.equal(calls.filter((call) => call.path.startsWith('/api/admin/')).length, 0)
@@ -1125,8 +1127,11 @@ await click(view, '운영현황')
 await click(view, '운영현황 새로고침')
 const overviewRoot = () => view.root.findByProps({ className: 'user-overview' })
 const overviewCardText = (label) => text(overviewRoot().findByProps({ 'aria-label': label }))
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('촬영 중'))
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('내 거실 카메라'))
+// [UI-CAM03] 기능·역할: 과거 실행과 현재 카메라 상태 분리 검사. 수행 이유: 서버의 최근 작업이 running이어도 이 브라우저가 촬영하지 않으면 OFF여야 합니다.
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('현재 브라우저의 카메라 사용 기준'))
+assert.ok(!calls.some((call) => call.path === '/api/motion/runs'))
+assert.ok(!calls.some((call) => call.path === '/api/motion/cameras'))
 assert.ok(overviewCardText('마지막 움직임').includes('3분 전'))
 assert.ok(
   overviewCardText('확인이 필요한 기록').includes('3건'),
@@ -1220,7 +1225,7 @@ overrides['GET /api/motion/events'] = () =>
 await click(view, '운영현황 새로고침')
 assert.ok(overviewCardText('마지막 움직임').includes('조회 불가'))
 assert.ok(overviewCardText('확인이 필요한 기록').includes('조회 불가'))
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('촬영 중'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('23건'))
 assert.ok(
   !text(overviewRoot().findByProps({ 'aria-labelledby': 'user-overview-events-title' })).includes(
@@ -1236,7 +1241,7 @@ overrides['GET /api/feedback'] = () =>
 overrides['GET /api/notifications'] = () =>
   Response.json({ detail: '알림 조회 실패 검사' }, { status: 503 })
 await click(view, '운영현황 새로고침')
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('조회 불가'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('조회 불가'))
 assert.ok(!overviewCardText('처리 대기 내 피드백').includes('0건'))
 assert.ok(
@@ -1258,7 +1263,7 @@ overviewRuns = []
 feedback = []
 notices = []
 await click(view, '운영현황 새로고침')
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('녹화 이력 없음'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('마지막 움직임').includes('기록 없음'))
 assert.ok(overviewCardText('확인이 필요한 기록').includes('0건'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('0건'))
@@ -1272,7 +1277,7 @@ await click(view, '운영현황')
 assert.ok(screen(view).includes('로그인이 만료되었습니다'))
 await unmount(view)
 console.log(
-  'PASS user overview: real API scopes, latest run, bounded counts, shared notification reads, partial errors, empty state and expiry',
+  'PASS user overview: real API scopes, local camera state, bounded counts, shared notification reads, partial errors, empty state and expiry',
 )
 
 view = await login()
@@ -1291,6 +1296,121 @@ await act(async () => finishOverview(Response.json([])))
 assert.ok(screen(view).includes('첫 의견'))
 await unmount(view)
 console.log('PASS user overview cancels pending reads on navigation')
+
+// [UI-CAM03] 기능·역할: 실시간 보기와 운영현황의 카메라 상태 통합 검사. 수행 이유: 실제 장치 대신 트랙 신호로 메뉴 이동·권한 거부·중지·로그아웃 동작을 확인합니다.
+const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+const savedCreateElement = document.createElement
+let allowCamera, denyCamera, completeCameraStop
+let cameraOpenRequests = 0
+let slowCameraStop = false
+const cameraTracks = []
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: {
+    mediaDevices: {
+      getUserMedia: () => {
+        cameraOpenRequests++
+        return new Promise((resolve, reject) => {
+          allowCamera = resolve
+          denyCamera = reject
+        })
+      },
+    },
+  },
+})
+document.createElement = () => ({
+  getContext: () => ({ drawImage() {} }),
+  toBlob: (callback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' })),
+})
+async function allowTestCamera() {
+  const track = Object.assign(new EventTarget(), {
+    label: '현재 브라우저 웹캠',
+    readyState: 'live',
+    enabled: true,
+    muted: false,
+    getSettings: () => ({ deviceId: 'camera-status-check' }),
+    stop() {
+      this.readyState = 'ended'
+    },
+  })
+  cameraTracks.push(track)
+  await act(async () => allowCamera({ getVideoTracks: () => [track], getTracks: () => [track] }))
+  return track
+}
+view = await login()
+const cameraRun = { id: '9'.repeat(32), status: 'running', camera_id: overviewCameraId }
+overviewCameras = [{ id: overviewCameraId, name: '현재 브라우저 웹캠' }]
+overrides['POST /api/motion/cameras'] = () => Response.json(overviewCameras[0])
+overrides['POST /api/motion/runs'] = () => Response.json(cameraRun)
+overrides[`GET /api/motion/runs/${cameraRun.id}`] = () => Response.json(cameraRun)
+overrides[`POST /api/motion/runs/${cameraRun.id}/frames`] = () => Response.json({ accepted: true })
+overrides[`POST /api/motion/runs/${cameraRun.id}/stop`] = () =>
+  slowCameraStop
+    ? new Promise((resolve) => {
+        completeCameraStop = resolve
+      })
+    : Response.json({ ...cameraRun, status: 'stopped' })
+await click(view, '운영현황')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
+assert.equal(cameraOpenRequests, 0, 'Opening overview must not request camera permission')
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await click(view, '운영현황')
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결 중'))
+const activeTrack = await allowTestCamera()
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+assert.ok(overviewCardText('현재 카메라 상태').includes(activeTrack.label))
+await click(view, '고객 피드백')
+await click(view, '운영현황')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+assert.equal(cameraOpenRequests, 1, 'Navigation must reuse the existing camera stream')
+await act(async () => {
+  activeTrack.muted = true
+  activeTrack.dispatchEvent(new Event('mute'))
+})
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결 오류'))
+await act(async () => {
+  activeTrack.muted = false
+  activeTrack.dispatchEvent(new Event('unmute'))
+})
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+await act(async () => {
+  activeTrack.readyState = 'ended'
+  activeTrack.dispatchEvent(new Event('ended'))
+})
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결 오류'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결이 끊겼'))
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await act(async () => denyCamera(new DOMException('Denied', 'NotAllowedError')))
+await click(view, '운영현황')
+assert.ok(overviewCardText('현재 카메라 상태').includes('카메라 권한이 거부'))
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await allowTestCamera()
+slowCameraStop = true
+await click(view, '녹화 중지')
+await click(view, '운영현황')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
+assert.equal(cameraTracks.at(-1).readyState, 'ended')
+await act(async () => completeCameraStop(Response.json({ ...cameraRun, status: 'stopped' })))
+slowCameraStop = false
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await allowTestCamera()
+await click(view, '운영현황')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+await click(view, '로그아웃')
+assert.ok(cameraTracks.every((track) => track.readyState === 'ended'))
+assert.equal(view.root.findAllByProps({ className: 'user-overview' }).length, 0)
+await unmount(view)
+if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator)
+else delete globalThis.navigator
+if (savedCreateElement) document.createElement = savedCreateElement
+else delete document.createElement
+console.log(
+  'PASS shared camera ON/OFF, permission, track mute/recovery/disconnect, navigation, immediate stop and logout cleanup',
+)
 
 const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(
   (verdict, index) => ({

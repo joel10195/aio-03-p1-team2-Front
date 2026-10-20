@@ -42,15 +42,7 @@ export function createUserOverviewApi(request) {
       const items = await request('/api/motion/events?limit=20', { signal })
       return { items, receivedAt: new Date().toISOString() }
     },
-    async latestRun(signal) {
-      const runs = await request('/api/motion/runs?limit=1', { signal })
-      if (!runs.length) return { run: null, camera: null }
-      const [run, cameras] = await Promise.all([
-        request(`/api/motion/runs/${encodeURIComponent(runs[0].id)}`, { signal }),
-        request('/api/motion/cameras', { signal }),
-      ])
-      return { run, camera: cameras.find((camera) => camera.id === run.camera_id) ?? null }
-    },
+    // [UI-CAM01] 기능·역할: 운영현황의 최근 실행 조회 제거. 수행 이유: 카메라 상태는 현재 브라우저의 공유 세션에서 직접 전달받습니다.
     pendingFeedback: (signal) =>
       request('/api/feedback?limit=1&offset=0&status=pending', { signal }),
   }
