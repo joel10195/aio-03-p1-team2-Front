@@ -1,6 +1,9 @@
 export function createFeedbackApi(request) {
   return {
-    list: async ({ admin = false, limit = 20, offset = 0, kind = '', status = '' }, signal) => {
+    list: async (
+      { admin = false, limit = 20, offset = 0, kind = '', status = '', q = '', feedbackId = '' },
+      signal,
+    ) => {
       const params = new URLSearchParams({
         limit: String(limit),
         offset: String(offset),
@@ -13,6 +16,9 @@ export function createFeedbackApi(request) {
       if (status) {
         params.set('status', status)
       }
+      // [UI-FB01] 기능·역할: 서버 전체 검색 조건 전달. 수행 이유: 현재 페이지를 필터링하지 않고 권한 범위 전체에서 검색한 건수·목록을 받습니다.
+      if (q) params.set('q', q)
+      if (feedbackId) params.set('feedback_id', feedbackId)
 
       const path = admin ? '/api/admin/feedback' : '/api/feedback'
       const page = await request(`${path}?${params}`, { signal })

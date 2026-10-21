@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
+import { PageRefreshContext } from './PageRefreshContext.js'
 
 // The caller provides a stable loader (useCallback or a memoized API method).
 export function useApiResource(load, onUnauthorized) {
+  // [UI-NAV01] 기능·역할: 메뉴 새로고침에 공통 API 조회 연결. 수행 이유: 화면 상태를 초기화하지 않고 기존 요청 취소·오류 처리를 재사용합니다.
+  const pageRevision = useContext(PageRefreshContext)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -26,7 +29,7 @@ export function useApiResource(load, onUnauthorized) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [load, onUnauthorized, revision])
+  }, [load, onUnauthorized, revision, pageRevision])
 
   return { data, setData, loading, error, refresh }
 }

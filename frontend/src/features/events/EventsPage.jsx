@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
+import { PageRefreshContext } from '../../shared/hooks/PageRefreshContext.js'
 import PageHeading from '../../shared/components/PageHeading.jsx'
 import ResourceState from '../../shared/components/ResourceState.jsx'
 import { useApiResource } from '../../shared/hooks/useApiResource.js'
@@ -58,9 +59,13 @@ function AuditLog({ client, onUnauthorized }) {
 }
 
 function EventsLog({ request, onSelectEvent }) {
+  // [UI-NAV01] 기능·역할: 이벤트 로그 메뉴 재클릭 시 즉시 조회. 수행 이유: 기존 자동 조회 타이머와 중복 요청 없이 최신 본인 기록을 불러옵니다.
+  const pageRevision = useContext(PageRefreshContext)
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [updatedAt, setUpdatedAt] = useState(null)
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     if (!request) {
@@ -70,8 +75,9 @@ function EventsLog({ request, onSelectEvent }) {
     }
     const controller = new AbortController()
     let timer
-    async function load() {
-      if (!document.hidden) {
+    // [UI-NAV02] 기능·역할: 메뉴·버튼의 명시적 조회 보장. 수행 이유: 화면 비활성 상태의 자동 조회만 건너뛰고 사용자가 요청한 조회는 즉시 실행합니다.
+    async function load(force = false) {
+      if (force || !document.hidden) {
         setLoading(true)
         try {
           const data = await request('/api/motion/events?limit=20&finished_only=true', {
@@ -80,6 +86,7 @@ function EventsLog({ request, onSelectEvent }) {
           if (!controller.signal.aborted) {
             setEvents(data)
             setError('')
+            setUpdatedAt(new Date())
           }
         } catch (cause) {
           if (!controller.signal.aborted) setError(cause.message)
@@ -89,19 +96,47 @@ function EventsLog({ request, onSelectEvent }) {
       }
       if (!controller.signal.aborted) timer = setTimeout(load, 10000)
     }
-    void load()
+    void load(true)
     return () => {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [request])
+  }, [request, pageRevision, revision])
 
   return (
     <section aria-busy={loading}>
+      {/* [UI-NAV03] 기능·역할: 모니터링현황 제목 통일. 수행 이유: 일반 사용자 메뉴와 같은 명칭으로 감지·촬영·분석 기록을 안내합니다. */}
       <PageHeading
-        title="이벤트 로그"
+        title="모니터링현황"
         description="촬영이 끝난 사건의 사진과 AI 분석 기록이에요."
       />
+      {/* [UI-NAV02] 기능·역할: 이벤트 목록의 조회 진행·완료 표시. 수행 이유: 기존 기록이 그대로인 경우에도 메뉴 재클릭으로 새로 조회했는지 확인할 수 있습니다. */}
+      <div className="page-toolbar">
+        <span className="muted" role="status" aria-label="이벤트 조회 상태" aria-atomic="true">
+          {loading ? (
+            '이벤트 조회 중…'
+          ) : error ? (
+            '이벤트 조회 실패'
+          ) : updatedAt ? (
+            <>
+              조회 완료 ·{' '}
+              <time dateTime={updatedAt.toISOString()}>
+                {updatedAt.toLocaleTimeString('ko-KR')}
+              </time>
+            </>
+          ) : (
+            '최근 최대 20건'
+          )}
+        </span>
+        <button
+          type="button"
+          className="button"
+          disabled={!request || loading}
+          onClick={() => setRevision((value) => value + 1)}
+        >
+          {loading ? '조회 중…' : '새로고침'}
+        </button>
+      </div>
       {!request && <p className="admin-note">로그인 후 사건 기록을 확인할 수 있습니다.</p>}
       {error && (
         <p className="api-error" role="alert">

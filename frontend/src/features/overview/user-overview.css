@@ -92,6 +92,14 @@
 .user-overview-tone-error {
   color: var(--red);
 }
+/* [UI-CAM02] 기능·역할: 현재 카메라 ON/OFF 표시. 수행 이유: OFF는 회색으로 구분하고 작은 화면에서도 영문 상태가 잘리지 않게 합니다. */
+.user-overview-tone-muted {
+  color: var(--muted);
+}
+.user-overview-camera-value {
+  font-size: clamp(16px, 2.4vw, 24px);
+  white-space: nowrap;
+}
 .user-overview-live-dot {
   display: inline-block;
   width: 7px;

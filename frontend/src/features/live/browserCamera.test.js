@@ -20,13 +20,16 @@ const deferred = () => {
 
 function setup(getUserMedia) {
   let stops = 0
-  const track = {
+  const track = Object.assign(new EventTarget(), {
+    label: '테스트 웹캠',
+    readyState: 'live',
+    enabled: true,
+    muted: false,
     stop() {
       stops++
+      this.readyState = 'ended'
     },
-    addEventListener() {},
-    removeEventListener() {},
-  }
+  })
   const stream = { getTracks: () => [track], getVideoTracks: () => [track] }
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
@@ -42,6 +45,7 @@ function setup(getUserMedia) {
     },
   })
   return {
+    track,
     stream,
     video: { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {} },
     get stops() {
@@ -87,6 +91,7 @@ test('권한 요청 중 중지하면 늦게 열린 카메라를 닫고 실행을
   const permission = deferred()
   const media = setup(() => permission.promise)
   let requests = 0
+  const cameraStates = []
   const session = createCameraSession({
     video: media.video,
     request: async () => {
@@ -94,6 +99,7 @@ test('권한 요청 중 중지하면 늦게 열린 카메라를 닫고 실행을
     },
     onStarted() {},
     onError() {},
+    onCameraStateChange: (next) => cameraStates.push(next.status),
   })
   const opening = session.start()
   await session.stop()
@@ -101,6 +107,7 @@ test('권한 요청 중 중지하면 늦게 열린 카메라를 닫고 실행을
   assert.equal(await opening, null)
   assert.ok(media.stops > 0)
   assert.equal(requests, 0)
+  assert.deepEqual(cameraStates, ['preparing', 'off'])
 })
 
 test('실행 생성 중 중지해도 응답 ID를 받아 서버 실행을 한 번만 종료한다', async () => {
@@ -211,6 +218,7 @@ test('서버 종료 응답이 느려도 웹캠 해제와 프레임 요청 취소
   const framePending = deferred()
   let frameSignal
   let stops = 0
+  const cameraStates = []
   const session = createCameraSession({
     video: media.video,
     request: async (path, options) => {
@@ -228,6 +236,7 @@ test('서버 종료 응답이 느려도 웹캠 해제와 프레임 요청 취소
       )
     },
     onStarted() {},
+    onCameraStateChange: (next) => cameraStates.push(next.status),
     onError(error) {
       assert.fail(error.message)
     },
@@ -239,10 +248,70 @@ test('서버 종료 응답이 느려도 웹캠 해제와 프레임 요청 취소
   assert.equal(media.stops, 1)
   assert.equal(frameSignal.aborted, true)
   assert.equal(stops, 1)
+  assert.deepEqual(cameraStates, ['preparing', 'on', 'off'])
   serverStopped.resolve({ id: 'slow-stop', status: 'stopping' })
   assert.deepEqual(await stopping, { id: 'slow-stop', status: 'stopping' })
   await session.stop()
   assert.equal(stops, 1)
+})
+
+// [UI-CAM03] 기능·역할: 실제 트랙 신호와 상태 전달 검사. 수행 이유: 수신 중단·복구·장치 분리와 종료 후 늦은 이벤트를 구분합니다.
+test('카메라 트랙의 수신 중단·복구·분리를 표시하고 종료 후 이벤트를 무시한다', async () => {
+  const media = setup()
+  const cameraStates = []
+  const errors = []
+  let stopRequests = 0
+  const session = createCameraSession({
+    video: media.video,
+    request: async (path) => {
+      if (path === '/api/motion/runs') return { id: 'run' }
+      if (path.endsWith('/stop')) stopRequests++
+      return {}
+    },
+    onStarted() {},
+    onError: (error) => errors.push(error.message),
+    onCameraStateChange: (next) => cameraStates.push(next),
+  })
+  await session.start()
+  assert.equal(cameraStates.at(-1).status, 'on')
+  assert.equal(cameraStates.at(-1).label, media.track.label)
+  media.track.muted = true
+  media.track.dispatchEvent(new Event('mute'))
+  assert.equal(cameraStates.at(-1).status, 'error')
+  assert.match(cameraStates.at(-1).message, /영상 수신/)
+  media.track.muted = false
+  media.track.dispatchEvent(new Event('unmute'))
+  assert.equal(cameraStates.at(-1).status, 'on')
+  media.track.readyState = 'ended'
+  media.track.dispatchEvent(new Event('ended'))
+  assert.equal(cameraStates.at(-1).status, 'error')
+  assert.match(cameraStates.at(-1).message, /연결이 끊겼/)
+  assert.equal(errors.length, 1)
+  assert.equal(media.video.srcObject, null)
+  assert.equal(media.stops, 1)
+  const stateCount = cameraStates.length
+  media.track.dispatchEvent(new Event('unmute'))
+  await session.stop()
+  assert.equal(cameraStates.length, stateCount)
+  assert.equal(stopRequests, 1)
+})
+
+test('카메라 권한 거부는 OFF 대신 오류로 전달하고 서버 실행을 만들지 않는다', async () => {
+  const media = setup(async () => {
+    throw new DOMException('Denied', 'NotAllowedError')
+  })
+  const cameraStates = []
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => assert.fail('권한 거부 후 서버를 호출하면 안 됩니다.'),
+    onStarted() {},
+    onError() {},
+    onCameraStateChange: (next) => cameraStates.push(next),
+  })
+  await assert.rejects(session.start(), /카메라 권한이 거부/)
+  assert.equal(cameraStates[0].status, 'preparing')
+  assert.equal(cameraStates.at(-1).status, 'error')
+  assert.match(cameraStates.at(-1).message, /카메라 권한이 거부/)
 })
 
 test('카메라 등록 응답을 기다리는 중 취소해도 웹캠을 즉시 끄고 실행은 만들지 않는다', async () => {

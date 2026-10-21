@@ -201,6 +201,18 @@ function mockApi(role = 'user') {
         return new Response(null, { status: 204 })
       }
       let items = feedback
+      // [UI-FB03] 기능·역할: 서버 전체 검색·본인 범위 모의 응답. 수행 이유: 검색 후 페이지네이션 순서를 검사하고 다른 계정의 기록이 섞이지 않게 합니다.
+      if (!path.startsWith('/api/admin/')) items = items.filter((item) => item.user_id === user.id)
+      if (parsed.searchParams.get('q')) {
+        const q = parsed.searchParams.get('q').toLocaleLowerCase()
+        items = items.filter(
+          (item) =>
+            item.title.toLocaleLowerCase().includes(q) ||
+            item.content.toLocaleLowerCase().includes(q),
+        )
+      }
+      if (parsed.searchParams.get('feedback_id'))
+        items = items.filter((item) => String(item.id) === parsed.searchParams.get('feedback_id'))
       if (parsed.searchParams.get('kind'))
         items = items.filter((item) => item.kind === parsed.searchParams.get('kind'))
       if (parsed.searchParams.get('status'))
@@ -242,7 +254,13 @@ async function change(view, props, value) {
   await act(async () => view.root.findByProps(props).props.onChange({ target: { value } }))
 }
 async function submit(view) {
-  await act(async () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }))
+  // [UI-FB03] 기능·역할: 편집 폼과 검색 폼 구분. 수행 이유: 검색창이 있는 화면에서도 기존 CRUD·프로필·인증 검사를 유지합니다.
+  await act(async () =>
+    view.root
+      .findAllByType('form')
+      .find((form) => form.props.role !== 'search')
+      .props.onSubmit({ preventDefault() {} }),
+  )
 }
 async function mount() {
   let view
@@ -259,7 +277,9 @@ async function mount() {
                 this.open = false
               },
             }
-          : null,
+          : element.type === 'video'
+            ? { srcObject: null, videoWidth: 640, videoHeight: 480, play: async () => {} }
+            : null,
     })
   })
   return view
@@ -292,8 +312,8 @@ assert.ok(screen(view).includes('최근 움직임'))
 await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '알림')
-await click(view, '운영현황')
-assert.ok(screen(view).includes('녹화 이력 없음'))
+await click(view, '내 대시보드')
+assert.ok(screen(view).includes('CAMERA OFF'))
 assert.ok(screen(view).includes('최근 분석 처리 현황'))
 assert.ok(!screen(view).includes('현재 분석 기준'))
 assert.equal(calls.filter((call) => call.path.startsWith('/api/admin/')).length, 0)
@@ -391,7 +411,7 @@ assert.equal(view.root.findAllByProps({ id: 'profile-nickname' }).length, 0)
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('닉네임: 변경 이름'))
 assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
-await click(view, '이벤트 로그')
+await click(view, '모니터링현황')
 assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
 await act(async () => view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).props.onClick())
 assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
@@ -411,6 +431,355 @@ assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)
 console.log(
   'PASS user login, feedback CRUD/filtering, shared navigation and profile errors/success',
+)
+
+// [UI-NAV03] 기능·역할: 변경된 사용자 명칭·기존 관리자 명칭으로 메뉴 재클릭 검사. 수행 이유: 대상 화면은 다시 조회하고 제외 메뉴·입력·필터·조회 권한은 유지하는지 확인합니다.
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  overrides['GET /api/admin/cameras'] = () => Response.json([])
+  const menus =
+    role === 'admin'
+      ? [
+          ['카메라 기록', ['/api/admin/cameras', '/api/admin/users']],
+          ['운영현황', ['/api/admin/users', '/api/admin/feedback', '/api/admin/audit-logs']],
+          ['감사 로그', ['/api/admin/audit-logs']],
+          ['고객 피드백 관리', ['/api/admin/feedback']],
+          ['계정 관리', ['/api/admin/users']],
+        ]
+      : [
+          ['내 대시보드', ['/api/motion/events', '/api/feedback', '/api/notifications']],
+          ['모니터링현황', ['/api/motion/events']],
+          ['고객 피드백', ['/api/feedback']],
+        ]
+  for (const [label, paths] of menus) {
+    await click(view, label)
+    const before = calls.length
+    await click(view, label)
+    for (const path of paths)
+      assert.ok(
+        calls.slice(before).some((call) => call.path === path && call.method === 'GET'),
+        label,
+      )
+    assert.ok(calls.slice(before).every((call) => call.method === 'GET'))
+  }
+
+  const feedbackMenu = role === 'admin' ? '고객 피드백 관리' : '고객 피드백'
+  feedback = Array.from({ length: 25 }, (_, index) => ({ ...firstFeedback, id: index + 1 }))
+  await click(view, feedbackMenu)
+  if (role === 'admin') await click(view, '내 피드백')
+  await change(view, { id: 'feedback-query' }, '첫 의견')
+  await act(async () =>
+    view.root.findByProps({ role: 'search' }).props.onSubmit({ preventDefault() {} }),
+  )
+  await change(view, { 'aria-label': '유형 필터' }, 'suggestion')
+  await change(view, { 'aria-label': '상태 필터' }, 'pending')
+  await click(view, '다음')
+  await click(view, '+ 피드백 작성')
+  await change(view, { id: 'feedback-title' }, '작성 중인 제목')
+  await change(view, { id: 'feedback-content' }, '작성 중인 내용')
+  const beforeRefresh = calls.length
+  feedback[24].title = '첫 의견 최신 제목'
+  await click(view, feedbackMenu)
+  const refreshed = calls.slice(beforeRefresh).find((call) => call.path === '/api/feedback')
+  assert.equal(refreshed.query.get('q'), '첫 의견')
+  assert.equal(refreshed.query.get('kind'), 'suggestion')
+  assert.equal(refreshed.query.get('status'), 'pending')
+  assert.equal(refreshed.query.get('offset'), '20')
+  assert.ok(!calls.slice(beforeRefresh).some((call) => call.path.startsWith('/api/admin/')))
+  assert.ok(screen(view).includes('첫 의견 최신 제목'))
+  assert.equal(view.root.findByProps({ id: 'feedback-title' }).props.value, '작성 중인 제목')
+  assert.equal(view.root.findByProps({ id: 'feedback-content' }).props.value, '작성 중인 내용')
+
+  await click(view, '나의 프로필')
+  await click(view, '닉네임 수정')
+  await change(view, { id: 'profile-nickname' }, '저장 전 이름')
+  const beforeProfile = calls.length
+  await click(view, '나의 프로필')
+  assert.equal(calls.length, beforeProfile)
+  assert.equal(view.root.findByProps({ id: 'profile-nickname' }).props.value, '저장 전 이름')
+  await click(view, '실시간 보기')
+  const beforeLive = calls.length
+  await click(view, '실시간 보기')
+  assert.equal(calls.length, beforeLive)
+  const beforeHome = calls.length
+  await clickHome(view)
+  assert.equal(calls.length, beforeHome)
+  await unmount(view)
+}
+console.log(
+  'PASS menu reselect refresh, own/admin scopes, preserved drafts/filters/pages and home/live/profile exclusions',
+)
+
+// [UI-NAV02] 기능·역할: 이벤트 메뉴의 실제 재조회와 진행 표시 검사. 수행 이유: 기존 기록이 있어도 조회 중 상태·최신 응답 반영·연속 클릭 취소를 검증합니다.
+const originalEvent = { id: 'e'.repeat(32) + '_e000001', detected_at: user.created_at }
+view = await login('user', [originalEvent])
+await click(view, '모니터링현황')
+const eventStatus = () => text(view.root.findByProps({ 'aria-label': '이벤트 조회 상태' }))
+assert.ok(eventStatus().includes('조회 완료'))
+const pendingEventReads = []
+overrides['GET /api/motion/events'] = (options, url) => {
+  assert.equal(url.searchParams.get('finished_only'), 'true')
+  return new Promise((resolve) => pendingEventReads.push({ resolve, signal: options.signal }))
+}
+await click(view, '모니터링현황')
+assert.equal(pendingEventReads.length, 1)
+assert.equal(eventStatus(), '이벤트 조회 중…')
+assert.equal(findButton(view, '조회 중…').props.disabled, true)
+assert.equal(
+  view.root.findByProps({ className: 'event-date' }).findByType('time').props.dateTime,
+  user.created_at,
+)
+await click(view, '모니터링현황')
+assert.equal(pendingEventReads.length, 2)
+assert.equal(pendingEventReads[0].signal.aborted, true)
+await act(async () => pendingEventReads[0].resolve(Response.json([])))
+assert.equal(eventStatus(), '이벤트 조회 중…')
+const latestEvent = { ...originalEvent, detected_at: '2026-10-21T06:00:00Z' }
+await act(async () => pendingEventReads[1].resolve(Response.json([latestEvent])))
+assert.ok(eventStatus().includes('조회 완료'))
+assert.equal(
+  view.root.findByProps({ className: 'event-date' }).findByType('time').props.dateTime,
+  latestEvent.detected_at,
+)
+await click(view, '새로고침')
+assert.equal(pendingEventReads.length, 3)
+await act(async () =>
+  pendingEventReads[2].resolve(Response.json({ detail: '이벤트 조회 실패' }, { status: 503 })),
+)
+assert.equal(eventStatus(), '이벤트 조회 실패')
+assert.ok(
+  view.root.findAllByProps({ role: 'alert' }).some((node) => text(node) === '이벤트 조회 실패'),
+)
+// 명시적 메뉴 클릭은 자동 조회의 비활성 탭 조건과 분리합니다.
+document.hidden = true
+await click(view, '모니터링현황')
+document.hidden = false
+assert.equal(pendingEventReads.length, 4)
+await act(async () => pendingEventReads[3].resolve(Response.json([])))
+assert.ok(eventStatus().includes('조회 완료'))
+assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
+assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
+await unmount(view)
+console.log(
+  'PASS event menu/button refresh, visible progress with existing rows, latest data, cancelled stale reads and failure recovery',
+)
+
+// [UI-FB03] 기능·역할: 사용자·관리자 공통 번호·서버 전체 검색 검사. 수행 이유: 첫 페이지 밖의 기록, 소유권, 필터·페이지·번호·특수문자를 함께 확인합니다.
+async function searchFeedback(view, query, field = 'text') {
+  await change(view, { 'aria-label': '검색 기준' }, field)
+  await change(view, { id: 'feedback-query' }, query)
+  await act(async () =>
+    view.root.findByProps({ role: 'search' }).props.onSubmit({ preventDefault() {} }),
+  )
+}
+const feedbackCards = (view) => view.root.findAllByProps({ className: 'feedback-item' })
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  feedback = Array.from({ length: 46 }, (_, index) => ({
+    ...firstFeedback,
+    id: 100 + index,
+    title: `점검 의견 ${index + 1}`,
+    content: index === 45 ? '유일한 마지막 기록' : index % 2 === 0 ? '현관 감지 의견' : '기타 의견',
+  }))
+  feedback.push({
+    ...firstFeedback,
+    id: 999,
+    user_id: 'other-account',
+    title: '다른 계정의 비공개 의견',
+    content: '현관',
+  })
+  await click(view, role === 'admin' ? '고객 피드백 관리' : '고객 피드백')
+  assert.equal(
+    view.root.findAllByProps({ 'aria-label': '피드백 조회 범위' }).length,
+    role === 'admin' ? 1 : 0,
+  )
+  assert.equal(feedbackCards(view).length, 20)
+  assert.ok(!screen(view).includes('유일한 마지막 기록'))
+  await searchFeedback(view, '  유일한 마지막 기록  ')
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(screen(view).includes('#145'))
+  assert.ok(view.root.findAllByType('mark').some((mark) => text(mark) === '유일한 마지막 기록'))
+  const path = role === 'admin' ? '/api/admin/feedback' : '/api/feedback'
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.path === path &&
+        call.query.get('q') === '유일한 마지막 기록' &&
+        call.query.get('limit') === '20',
+    ),
+  )
+  await searchFeedback(view, '점검 의견 44')
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(screen(view).includes('#143'))
+  await searchFeedback(view, '현관')
+  assert.ok(
+    text(view.root.findByProps({ className: 'feedback-results' })).includes(
+      `${role === 'admin' ? 24 : 23}건`,
+    ),
+  )
+  await click(view, '다음')
+  assert.equal(feedbackCards(view).length, role === 'admin' ? 4 : 3)
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.path === path && call.query.get('q') === '현관' && call.query.get('offset') === '20',
+    ),
+  )
+  await change(view, { 'aria-label': '유형 필터' }, 'false_positive')
+  assert.equal(feedbackCards(view).length, 0)
+  assert.ok(screen(view).includes('조건에 맞는 피드백이 없어요.'))
+  await click(view, '검색·필터 초기화')
+  assert.equal(view.root.findByProps({ id: 'feedback-query' }).props.value, '')
+  // [UI-FB04] 기능·역할: 검색 입력 삭제 회귀 검사. 수행 이유: X 버튼과 글자 삭제가 검색·필터·페이지를 초기화하고 역할별 조회 범위를 유지하는지 확인합니다.
+  await searchFeedback(view, '현관')
+  await change(view, { 'aria-label': '유형 필터' }, 'suggestion')
+  await change(view, { 'aria-label': '상태 필터' }, 'pending')
+  await click(view, '다음')
+  await change(view, { id: 'feedback-query' }, '')
+  assert.equal(feedbackCards(view).length, 20)
+  assert.equal(view.root.findByProps({ 'aria-label': '유형 필터' }).props.value, '')
+  assert.equal(view.root.findByProps({ 'aria-label': '상태 필터' }).props.value, '')
+  assert.equal(view.root.findAllByType('mark').length, 0)
+  assert.ok(
+    text(view.root.findByProps({ className: 'feedback-results' })).includes(
+      `${role === 'admin' ? 47 : 46}건`,
+    ),
+  )
+  const clearedQuery = calls
+    .filter((call) => call.path === path && call.method === 'GET')
+    .at(-1).query
+  assert.equal(clearedQuery.get('offset'), '0')
+  for (const key of ['q', 'feedback_id', 'kind', 'status'])
+    assert.equal(clearedQuery.has(key), false)
+  await searchFeedback(view, '#00142', 'id')
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(screen(view).includes('#142'))
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.path === path && call.query.get('feedback_id') === '142' && !call.query.has('q'),
+    ),
+  )
+  const requestsBeforeDeletion = calls.length
+  await change(view, { id: 'feedback-query' }, '#0014')
+  assert.equal(calls.length, requestsBeforeDeletion)
+  assert.equal(feedbackCards(view).length, 1)
+  await change(view, { id: 'feedback-query' }, '')
+  assert.equal(feedbackCards(view).length, 20)
+  assert.equal(view.root.findByProps({ 'aria-label': '검색 기준' }).props.value, 'text')
+  for (const invalid of ['#', 'abc', '0', '-1', '1.5', '9223372036854775808']) {
+    const previousRequests = calls.length
+    await searchFeedback(view, invalid, 'id')
+    assert.ok(screen(view).includes('올바른 피드백 번호를 입력해 주세요.'))
+    assert.equal(calls.length, previousRequests)
+  }
+  await change(view, { id: 'feedback-query' }, '   ')
+  assert.equal(view.root.findByProps({ id: 'feedback-query' }).props.value, '')
+  assert.equal(view.root.findAllByProps({ id: 'feedback-search-error' }).length, 0)
+  assert.equal(feedbackCards(view).length, 20)
+  await searchFeedback(view, '#9223372036854775807', 'id')
+  assert.equal(view.root.findAllByProps({ id: 'feedback-search-error' }).length, 0)
+  await searchFeedback(view, 'x'.repeat(101))
+  assert.ok(screen(view).includes('검색어는 100자 이내'))
+  const literal = 'A%_*.,()"\\<script>'
+  feedback[45].content = literal
+  await searchFeedback(view, literal)
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(view.root.findAllByType('mark').some((mark) => text(mark) === literal))
+  assert.equal(view.root.findAllByType('script').length, 0)
+  await searchFeedback(view, '다른 계정의 비공개 의견')
+  assert.equal(feedbackCards(view).length, role === 'admin' ? 1 : 0)
+  if (role === 'admin') {
+    const adminRequests = calls.filter((call) => call.path.startsWith('/api/admin/')).length
+    await click(view, '내 피드백')
+    assert.equal(view.root.findByProps({ id: 'feedback-query' }).props.value, '')
+    await searchFeedback(view, '다른 계정의 비공개 의견')
+    assert.equal(feedbackCards(view).length, 0)
+    await change(view, { id: 'feedback-query' }, '')
+    assert.equal(feedbackCards(view).length, 20)
+    assert.ok(text(view.root.findByProps({ className: 'feedback-results' })).includes('46건'))
+    assert.equal(calls.filter((call) => call.path.startsWith('/api/admin/')).length, adminRequests)
+  } else assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
+  await unmount(view)
+}
+
+view = await login()
+feedback = Array.from({ length: 46 }, (_, index) => ({
+  ...firstFeedback,
+  id: 200 + index,
+  title: `검색용 의견 ${index + 1}`,
+  content: index < 41 ? '페이지 보정' : '다른 내용',
+}))
+await click(view, '고객 피드백')
+await searchFeedback(view, '페이지 보정')
+await click(view, '다음')
+await click(view, '다음')
+assert.equal(feedbackCards(view).length, 1)
+assert.ok(screen(view).includes('#240'))
+await click(view, '수정')
+await change(view, { id: 'feedback-content' }, '검색에서 제외되는 내용')
+overrides['PATCH /api/feedback/240'] = () =>
+  Response.json({ detail: '검색 결과 수정 실패' }, { status: 503 })
+await submit(view)
+assert.ok(screen(view).includes('검색 결과 수정 실패'))
+assert.equal(
+  view.root.findByProps({ id: 'feedback-content' }).props.value,
+  '검색에서 제외되는 내용',
+)
+delete overrides['PATCH /api/feedback/240']
+await submit(view)
+assert.equal(text(view.root.findByProps({ 'aria-label': '목록 페이지' })).includes('2 / 2'), true)
+assert.equal(feedbackCards(view).length, 20)
+assert.ok(!screen(view).includes('#240'))
+feedback = Array.from({ length: 21 }, (_, index) => ({
+  ...firstFeedback,
+  id: 300 + index,
+  content: '삭제 페이지',
+}))
+await searchFeedback(view, '삭제 페이지')
+await click(view, '다음')
+assert.equal(feedbackCards(view).length, 1)
+window.confirm = () => false
+await click(view, '삭제')
+assert.equal(feedback.length, 21)
+window.confirm = () => true
+overrides['DELETE /api/feedback/320'] = () =>
+  Response.json({ detail: '검색 결과 삭제 실패' }, { status: 503 })
+await click(view, '삭제')
+assert.ok(screen(view).includes('검색 결과 삭제 실패'))
+assert.equal(feedback.length, 21)
+delete overrides['DELETE /api/feedback/320']
+await click(view, '삭제')
+assert.equal(feedbackCards(view).length, 20)
+assert.ok(text(view.root.findByProps({ 'aria-label': '목록 페이지' })).includes('1 / 1'))
+let slowSearchSignal, finishSlowSearch
+overrides['GET /api/feedback'] = (options, url) => {
+  if (url.searchParams.get('q') === '느린 검색') {
+    slowSearchSignal = options.signal
+    return new Promise((resolve) => {
+      finishSlowSearch = resolve
+    })
+  }
+  return Response.json({ items: [feedback[0]], total: 1, limit: 20, offset: 0 })
+}
+await searchFeedback(view, '느린 검색')
+await change(view, { id: 'feedback-query' }, '')
+assert.equal(slowSearchSignal.aborted, true)
+await act(async () =>
+  finishSlowSearch(Response.json({ items: [], total: 999, limit: 20, offset: 0 })),
+)
+assert.equal(feedbackCards(view).length, 1)
+assert.ok(!text(view.root.findByProps({ className: 'feedback-results' })).includes('999건'))
+overrides['GET /api/feedback'] = () => Response.json({ detail: '검색 조회 실패' }, { status: 503 })
+await searchFeedback(view, '실패 검사')
+assert.ok(screen(view).includes('검색 조회 실패'))
+assert.ok(!text(view.root.findByProps({ className: 'feedback-results' })).includes('0건'))
+overrides['GET /api/feedback'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
+await searchFeedback(view, '만료 검사')
+assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+await unmount(view)
+console.log(
+  'PASS feedback full search, clear input reset, stable IDs, own/admin scopes, literal queries, boundaries, last valid page after edit/delete, failures and cancellation',
 )
 
 view = await login('admin')
@@ -1121,12 +1490,15 @@ notices = Array.from({ length: 6 }, (_, index) => ({
 const overviewStreamsBefore = calls.filter(
   (call) => call.path === '/api/notifications/stream',
 ).length
-await click(view, '운영현황')
-await click(view, '운영현황 새로고침')
+await click(view, '내 대시보드')
+await click(view, '내 대시보드 새로고침')
 const overviewRoot = () => view.root.findByProps({ className: 'user-overview' })
 const overviewCardText = (label) => text(overviewRoot().findByProps({ 'aria-label': label }))
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('촬영 중'))
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('내 거실 카메라'))
+// [UI-CAM03] 기능·역할: 과거 실행과 현재 카메라 상태 분리 검사. 수행 이유: 서버의 최근 작업이 running이어도 이 브라우저가 촬영하지 않으면 OFF여야 합니다.
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('현재 브라우저의 카메라 사용 기준'))
+assert.ok(!calls.some((call) => call.path === '/api/motion/runs'))
+assert.ok(!calls.some((call) => call.path === '/api/motion/cameras'))
 assert.ok(overviewCardText('마지막 움직임').includes('3분 전'))
 assert.ok(
   overviewCardText('확인이 필요한 기록').includes('3건'),
@@ -1202,11 +1574,11 @@ await click(view, '최근 5건 보기 →')
 await click(view, '최근 20건 중 · 기록 확인 →')
 assert.equal(view.root.findByType('dialog').findAllByType('li').length, 3)
 await click(view, '창 닫기')
-await click(view, `${overviewEvents[1].id} 운영현황 사건 상세 보기`)
+await click(view, `${overviewEvents[1].id} 내 대시보드 사건 상세 보기`)
 assert.ok(screen(view).includes('운영현황 상세 질문'))
 assert.ok(screen(view).includes('운영현황 판단 어려움 설명'))
 await click(view, '창 닫기')
-await click(view, '10 운영현황 알림 확인')
+await click(view, '10 내 대시보드 알림 확인')
 assert.equal(notices[0].read, true)
 assert.ok(text(overviewRoot()).includes('최근 5건 중 미확인 1건'))
 assert.equal(
@@ -1217,10 +1589,10 @@ assert.equal(
 await click(view, '창 닫기')
 overrides['GET /api/motion/events'] = () =>
   Response.json({ detail: '움직임 조회 실패 검사' }, { status: 503 })
-await click(view, '운영현황 새로고침')
+await click(view, '내 대시보드 새로고침')
 assert.ok(overviewCardText('마지막 움직임').includes('조회 불가'))
 assert.ok(overviewCardText('확인이 필요한 기록').includes('조회 불가'))
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('촬영 중'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('23건'))
 assert.ok(
   !text(overviewRoot().findByProps({ 'aria-labelledby': 'user-overview-events-title' })).includes(
@@ -1235,8 +1607,8 @@ overrides['GET /api/feedback'] = () =>
   Response.json({ detail: '피드백 조회 실패 검사' }, { status: 503 })
 overrides['GET /api/notifications'] = () =>
   Response.json({ detail: '알림 조회 실패 검사' }, { status: 503 })
-await click(view, '운영현황 새로고침')
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('조회 불가'))
+await click(view, '내 대시보드 새로고침')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('조회 불가'))
 assert.ok(!overviewCardText('처리 대기 내 피드백').includes('0건'))
 assert.ok(
@@ -1257,8 +1629,8 @@ motionEvents = []
 overviewRuns = []
 feedback = []
 notices = []
-await click(view, '운영현황 새로고침')
-assert.ok(overviewCardText('최근 녹화 실행 상태').includes('녹화 이력 없음'))
+await click(view, '내 대시보드 새로고침')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('마지막 움직임').includes('기록 없음'))
 assert.ok(overviewCardText('확인이 필요한 기록').includes('0건'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('0건'))
@@ -1268,11 +1640,11 @@ assert.ok(!text(overviewRoot()).includes('현재 분석 기준'))
 await click(view, '내 피드백 상태 보기 →')
 assert.equal(findButton(view, '고객 피드백').props['aria-current'], 'page')
 overrides['GET /api/motion/events'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(screen(view).includes('로그인이 만료되었습니다'))
 await unmount(view)
 console.log(
-  'PASS user overview: real API scopes, latest run, bounded counts, shared notification reads, partial errors, empty state and expiry',
+  'PASS user overview: real API scopes, local camera state, bounded counts, shared notification reads, partial errors, empty state and expiry',
 )
 
 view = await login()
@@ -1283,7 +1655,7 @@ overrides['GET /api/motion/events'] = (options) => {
     finishOverview = resolve
   })
 }
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 delete overrides['GET /api/motion/events']
 await click(view, '고객 피드백')
 assert.equal(overviewPendingSignal.aborted, true)
@@ -1291,6 +1663,121 @@ await act(async () => finishOverview(Response.json([])))
 assert.ok(screen(view).includes('첫 의견'))
 await unmount(view)
 console.log('PASS user overview cancels pending reads on navigation')
+
+// [UI-CAM03] 기능·역할: 실시간 보기와 운영현황의 카메라 상태 통합 검사. 수행 이유: 실제 장치 대신 트랙 신호로 메뉴 이동·권한 거부·중지·로그아웃 동작을 확인합니다.
+const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+const savedCreateElement = document.createElement
+let allowCamera, denyCamera, completeCameraStop
+let cameraOpenRequests = 0
+let slowCameraStop = false
+const cameraTracks = []
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: {
+    mediaDevices: {
+      getUserMedia: () => {
+        cameraOpenRequests++
+        return new Promise((resolve, reject) => {
+          allowCamera = resolve
+          denyCamera = reject
+        })
+      },
+    },
+  },
+})
+document.createElement = () => ({
+  getContext: () => ({ drawImage() {} }),
+  toBlob: (callback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' })),
+})
+async function allowTestCamera() {
+  const track = Object.assign(new EventTarget(), {
+    label: '현재 브라우저 웹캠',
+    readyState: 'live',
+    enabled: true,
+    muted: false,
+    getSettings: () => ({ deviceId: 'camera-status-check' }),
+    stop() {
+      this.readyState = 'ended'
+    },
+  })
+  cameraTracks.push(track)
+  await act(async () => allowCamera({ getVideoTracks: () => [track], getTracks: () => [track] }))
+  return track
+}
+view = await login()
+const cameraRun = { id: '9'.repeat(32), status: 'running', camera_id: overviewCameraId }
+overviewCameras = [{ id: overviewCameraId, name: '현재 브라우저 웹캠' }]
+overrides['POST /api/motion/cameras'] = () => Response.json(overviewCameras[0])
+overrides['POST /api/motion/runs'] = () => Response.json(cameraRun)
+overrides[`GET /api/motion/runs/${cameraRun.id}`] = () => Response.json(cameraRun)
+overrides[`POST /api/motion/runs/${cameraRun.id}/frames`] = () => Response.json({ accepted: true })
+overrides[`POST /api/motion/runs/${cameraRun.id}/stop`] = () =>
+  slowCameraStop
+    ? new Promise((resolve) => {
+        completeCameraStop = resolve
+      })
+    : Response.json({ ...cameraRun, status: 'stopped' })
+await click(view, '내 대시보드')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
+assert.equal(cameraOpenRequests, 0, 'Opening overview must not request camera permission')
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await click(view, '내 대시보드')
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결 중'))
+const activeTrack = await allowTestCamera()
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+assert.ok(overviewCardText('현재 카메라 상태').includes(activeTrack.label))
+await click(view, '고객 피드백')
+await click(view, '내 대시보드')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+assert.equal(cameraOpenRequests, 1, 'Navigation must reuse the existing camera stream')
+await act(async () => {
+  activeTrack.muted = true
+  activeTrack.dispatchEvent(new Event('mute'))
+})
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결 오류'))
+await act(async () => {
+  activeTrack.muted = false
+  activeTrack.dispatchEvent(new Event('unmute'))
+})
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+await act(async () => {
+  activeTrack.readyState = 'ended'
+  activeTrack.dispatchEvent(new Event('ended'))
+})
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결 오류'))
+assert.ok(overviewCardText('현재 카메라 상태').includes('연결이 끊겼'))
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await act(async () => denyCamera(new DOMException('Denied', 'NotAllowedError')))
+await click(view, '내 대시보드')
+assert.ok(overviewCardText('현재 카메라 상태').includes('카메라 권한이 거부'))
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await allowTestCamera()
+slowCameraStop = true
+await click(view, '녹화 중지')
+await click(view, '내 대시보드')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
+assert.equal(cameraTracks.at(-1).readyState, 'ended')
+await act(async () => completeCameraStop(Response.json({ ...cameraRun, status: 'stopped' })))
+slowCameraStop = false
+await click(view, '실시간 보기')
+await click(view, '카메라 녹화')
+await allowTestCamera()
+await click(view, '내 대시보드')
+assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+await click(view, '로그아웃')
+assert.ok(cameraTracks.every((track) => track.readyState === 'ended'))
+assert.equal(view.root.findAllByProps({ className: 'user-overview' }).length, 0)
+await unmount(view)
+if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator)
+else delete globalThis.navigator
+if (savedCreateElement) document.createElement = savedCreateElement
+else delete document.createElement
+console.log(
+  'PASS shared camera ON/OFF, permission, track mute/recovery/disconnect, navigation, immediate stop and logout cleanup',
+)
 
 const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(
   (verdict, index) => ({
