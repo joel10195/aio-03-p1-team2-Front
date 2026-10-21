@@ -201,6 +201,18 @@ function mockApi(role = 'user') {
         return new Response(null, { status: 204 })
       }
       let items = feedback
+      // [UI-FB03] 기능·역할: 서버 전체 검색·본인 범위 모의 응답. 수행 이유: 검색 후 페이지네이션 순서를 검사하고 다른 계정의 기록이 섞이지 않게 합니다.
+      if (!path.startsWith('/api/admin/')) items = items.filter((item) => item.user_id === user.id)
+      if (parsed.searchParams.get('q')) {
+        const q = parsed.searchParams.get('q').toLocaleLowerCase()
+        items = items.filter(
+          (item) =>
+            item.title.toLocaleLowerCase().includes(q) ||
+            item.content.toLocaleLowerCase().includes(q),
+        )
+      }
+      if (parsed.searchParams.get('feedback_id'))
+        items = items.filter((item) => String(item.id) === parsed.searchParams.get('feedback_id'))
       if (parsed.searchParams.get('kind'))
         items = items.filter((item) => item.kind === parsed.searchParams.get('kind'))
       if (parsed.searchParams.get('status'))
@@ -242,7 +254,13 @@ async function change(view, props, value) {
   await act(async () => view.root.findByProps(props).props.onChange({ target: { value } }))
 }
 async function submit(view) {
-  await act(async () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }))
+  // [UI-FB03] 기능·역할: 편집 폼과 검색 폼 구분. 수행 이유: 검색창이 있는 화면에서도 기존 CRUD·프로필·인증 검사를 유지합니다.
+  await act(async () =>
+    view.root
+      .findAllByType('form')
+      .find((form) => form.props.role !== 'search')
+      .props.onSubmit({ preventDefault() {} }),
+  )
 }
 async function mount() {
   let view
@@ -413,6 +431,224 @@ assert.ok(screen(view).includes('내 카메라 확인하기'))
 await unmount(view)
 console.log(
   'PASS user login, feedback CRUD/filtering, shared navigation and profile errors/success',
+)
+
+// [UI-FB03] 기능·역할: 사용자·관리자 공통 번호·서버 전체 검색 검사. 수행 이유: 첫 페이지 밖의 기록, 소유권, 필터·페이지·번호·특수문자를 함께 확인합니다.
+async function searchFeedback(view, query, field = 'text') {
+  await change(view, { 'aria-label': '검색 기준' }, field)
+  await change(view, { id: 'feedback-query' }, query)
+  await act(async () =>
+    view.root.findByProps({ role: 'search' }).props.onSubmit({ preventDefault() {} }),
+  )
+}
+const feedbackCards = (view) => view.root.findAllByProps({ className: 'feedback-item' })
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  feedback = Array.from({ length: 46 }, (_, index) => ({
+    ...firstFeedback,
+    id: 100 + index,
+    title: `점검 의견 ${index + 1}`,
+    content: index === 45 ? '유일한 마지막 기록' : index % 2 === 0 ? '현관 감지 의견' : '기타 의견',
+  }))
+  feedback.push({
+    ...firstFeedback,
+    id: 999,
+    user_id: 'other-account',
+    title: '다른 계정의 비공개 의견',
+    content: '현관',
+  })
+  await click(view, role === 'admin' ? '고객 피드백 관리' : '고객 피드백')
+  assert.equal(
+    view.root.findAllByProps({ 'aria-label': '피드백 조회 범위' }).length,
+    role === 'admin' ? 1 : 0,
+  )
+  assert.equal(feedbackCards(view).length, 20)
+  assert.ok(!screen(view).includes('유일한 마지막 기록'))
+  await searchFeedback(view, '  유일한 마지막 기록  ')
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(screen(view).includes('#145'))
+  assert.ok(view.root.findAllByType('mark').some((mark) => text(mark) === '유일한 마지막 기록'))
+  const path = role === 'admin' ? '/api/admin/feedback' : '/api/feedback'
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.path === path &&
+        call.query.get('q') === '유일한 마지막 기록' &&
+        call.query.get('limit') === '20',
+    ),
+  )
+  await searchFeedback(view, '점검 의견 44')
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(screen(view).includes('#143'))
+  await searchFeedback(view, '현관')
+  assert.ok(
+    text(view.root.findByProps({ className: 'feedback-results' })).includes(
+      `${role === 'admin' ? 24 : 23}건`,
+    ),
+  )
+  await click(view, '다음')
+  assert.equal(feedbackCards(view).length, role === 'admin' ? 4 : 3)
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.path === path && call.query.get('q') === '현관' && call.query.get('offset') === '20',
+    ),
+  )
+  await change(view, { 'aria-label': '유형 필터' }, 'false_positive')
+  assert.equal(feedbackCards(view).length, 0)
+  assert.ok(screen(view).includes('조건에 맞는 피드백이 없어요.'))
+  await click(view, '검색·필터 초기화')
+  assert.equal(view.root.findByProps({ id: 'feedback-query' }).props.value, '')
+  // [UI-FB04] 기능·역할: 검색 입력 삭제 회귀 검사. 수행 이유: X 버튼과 글자 삭제가 검색·필터·페이지를 초기화하고 역할별 조회 범위를 유지하는지 확인합니다.
+  await searchFeedback(view, '현관')
+  await change(view, { 'aria-label': '유형 필터' }, 'suggestion')
+  await change(view, { 'aria-label': '상태 필터' }, 'pending')
+  await click(view, '다음')
+  await change(view, { id: 'feedback-query' }, '')
+  assert.equal(feedbackCards(view).length, 20)
+  assert.equal(view.root.findByProps({ 'aria-label': '유형 필터' }).props.value, '')
+  assert.equal(view.root.findByProps({ 'aria-label': '상태 필터' }).props.value, '')
+  assert.equal(view.root.findAllByType('mark').length, 0)
+  assert.ok(
+    text(view.root.findByProps({ className: 'feedback-results' })).includes(
+      `${role === 'admin' ? 47 : 46}건`,
+    ),
+  )
+  const clearedQuery = calls
+    .filter((call) => call.path === path && call.method === 'GET')
+    .at(-1).query
+  assert.equal(clearedQuery.get('offset'), '0')
+  for (const key of ['q', 'feedback_id', 'kind', 'status'])
+    assert.equal(clearedQuery.has(key), false)
+  await searchFeedback(view, '#00142', 'id')
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(screen(view).includes('#142'))
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.path === path && call.query.get('feedback_id') === '142' && !call.query.has('q'),
+    ),
+  )
+  const requestsBeforeDeletion = calls.length
+  await change(view, { id: 'feedback-query' }, '#0014')
+  assert.equal(calls.length, requestsBeforeDeletion)
+  assert.equal(feedbackCards(view).length, 1)
+  await change(view, { id: 'feedback-query' }, '')
+  assert.equal(feedbackCards(view).length, 20)
+  assert.equal(view.root.findByProps({ 'aria-label': '검색 기준' }).props.value, 'text')
+  for (const invalid of ['#', 'abc', '0', '-1', '1.5', '9223372036854775808']) {
+    const previousRequests = calls.length
+    await searchFeedback(view, invalid, 'id')
+    assert.ok(screen(view).includes('올바른 피드백 번호를 입력해 주세요.'))
+    assert.equal(calls.length, previousRequests)
+  }
+  await change(view, { id: 'feedback-query' }, '   ')
+  assert.equal(view.root.findByProps({ id: 'feedback-query' }).props.value, '')
+  assert.equal(view.root.findAllByProps({ id: 'feedback-search-error' }).length, 0)
+  assert.equal(feedbackCards(view).length, 20)
+  await searchFeedback(view, '#9223372036854775807', 'id')
+  assert.equal(view.root.findAllByProps({ id: 'feedback-search-error' }).length, 0)
+  await searchFeedback(view, 'x'.repeat(101))
+  assert.ok(screen(view).includes('검색어는 100자 이내'))
+  const literal = 'A%_*.,()"\\<script>'
+  feedback[45].content = literal
+  await searchFeedback(view, literal)
+  assert.equal(feedbackCards(view).length, 1)
+  assert.ok(view.root.findAllByType('mark').some((mark) => text(mark) === literal))
+  assert.equal(view.root.findAllByType('script').length, 0)
+  await searchFeedback(view, '다른 계정의 비공개 의견')
+  assert.equal(feedbackCards(view).length, role === 'admin' ? 1 : 0)
+  if (role === 'admin') {
+    const adminRequests = calls.filter((call) => call.path.startsWith('/api/admin/')).length
+    await click(view, '내 피드백')
+    assert.equal(view.root.findByProps({ id: 'feedback-query' }).props.value, '')
+    await searchFeedback(view, '다른 계정의 비공개 의견')
+    assert.equal(feedbackCards(view).length, 0)
+    await change(view, { id: 'feedback-query' }, '')
+    assert.equal(feedbackCards(view).length, 20)
+    assert.ok(text(view.root.findByProps({ className: 'feedback-results' })).includes('46건'))
+    assert.equal(calls.filter((call) => call.path.startsWith('/api/admin/')).length, adminRequests)
+  } else assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
+  await unmount(view)
+}
+
+view = await login()
+feedback = Array.from({ length: 46 }, (_, index) => ({
+  ...firstFeedback,
+  id: 200 + index,
+  title: `검색용 의견 ${index + 1}`,
+  content: index < 41 ? '페이지 보정' : '다른 내용',
+}))
+await click(view, '고객 피드백')
+await searchFeedback(view, '페이지 보정')
+await click(view, '다음')
+await click(view, '다음')
+assert.equal(feedbackCards(view).length, 1)
+assert.ok(screen(view).includes('#240'))
+await click(view, '수정')
+await change(view, { id: 'feedback-content' }, '검색에서 제외되는 내용')
+overrides['PATCH /api/feedback/240'] = () =>
+  Response.json({ detail: '검색 결과 수정 실패' }, { status: 503 })
+await submit(view)
+assert.ok(screen(view).includes('검색 결과 수정 실패'))
+assert.equal(
+  view.root.findByProps({ id: 'feedback-content' }).props.value,
+  '검색에서 제외되는 내용',
+)
+delete overrides['PATCH /api/feedback/240']
+await submit(view)
+assert.equal(text(view.root.findByProps({ 'aria-label': '목록 페이지' })).includes('2 / 2'), true)
+assert.equal(feedbackCards(view).length, 20)
+assert.ok(!screen(view).includes('#240'))
+feedback = Array.from({ length: 21 }, (_, index) => ({
+  ...firstFeedback,
+  id: 300 + index,
+  content: '삭제 페이지',
+}))
+await searchFeedback(view, '삭제 페이지')
+await click(view, '다음')
+assert.equal(feedbackCards(view).length, 1)
+window.confirm = () => false
+await click(view, '삭제')
+assert.equal(feedback.length, 21)
+window.confirm = () => true
+overrides['DELETE /api/feedback/320'] = () =>
+  Response.json({ detail: '검색 결과 삭제 실패' }, { status: 503 })
+await click(view, '삭제')
+assert.ok(screen(view).includes('검색 결과 삭제 실패'))
+assert.equal(feedback.length, 21)
+delete overrides['DELETE /api/feedback/320']
+await click(view, '삭제')
+assert.equal(feedbackCards(view).length, 20)
+assert.ok(text(view.root.findByProps({ 'aria-label': '목록 페이지' })).includes('1 / 1'))
+let slowSearchSignal, finishSlowSearch
+overrides['GET /api/feedback'] = (options, url) => {
+  if (url.searchParams.get('q') === '느린 검색') {
+    slowSearchSignal = options.signal
+    return new Promise((resolve) => {
+      finishSlowSearch = resolve
+    })
+  }
+  return Response.json({ items: [feedback[0]], total: 1, limit: 20, offset: 0 })
+}
+await searchFeedback(view, '느린 검색')
+await change(view, { id: 'feedback-query' }, '')
+assert.equal(slowSearchSignal.aborted, true)
+await act(async () =>
+  finishSlowSearch(Response.json({ items: [], total: 999, limit: 20, offset: 0 })),
+)
+assert.equal(feedbackCards(view).length, 1)
+assert.ok(!text(view.root.findByProps({ className: 'feedback-results' })).includes('999건'))
+overrides['GET /api/feedback'] = () => Response.json({ detail: '검색 조회 실패' }, { status: 503 })
+await searchFeedback(view, '실패 검사')
+assert.ok(screen(view).includes('검색 조회 실패'))
+assert.ok(!text(view.root.findByProps({ className: 'feedback-results' })).includes('0건'))
+overrides['GET /api/feedback'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
+await searchFeedback(view, '만료 검사')
+assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+await unmount(view)
+console.log(
+  'PASS feedback full search, clear input reset, stable IDs, own/admin scopes, literal queries, boundaries, last valid page after edit/delete, failures and cancellation',
 )
 
 view = await login('admin')
