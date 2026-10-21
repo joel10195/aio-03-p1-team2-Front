@@ -50,6 +50,7 @@ export function createCameraSession({
   prepare,
   onStarted,
   onError,
+  onCameraStateChange,
 }) {
   const controller = new AbortController()
   let stream = previewStream,
@@ -58,8 +59,23 @@ export function createCameraSession({
     runRequest,
     stopRequest,
     timer,
-    wake,
-    ended
+    wake
+
+  // [UI-CAM01] 기능·역할: 현재 브라우저의 카메라 상태 전달. 수행 이유: 서버 실행 기록과 별개로 실제 영상 트랙의 사용 여부를 표시합니다.
+  function reportCamera(status, message = '') {
+    onCameraStateChange?.({ status, label: stream?.getVideoTracks()[0]?.label || '', message })
+  }
+
+  function updateTrackStatus() {
+    if (stopped) return
+    const track = stream.getVideoTracks()[0]
+    const receiving = track.readyState === 'live' && track.enabled && !track.muted
+    reportCamera(receiving ? 'on' : 'error', receiving ? '' : '카메라 영상 수신이 중단됐어요.')
+  }
+
+  function trackEnded() {
+    fail(new Error('카메라 연결이 끊겼습니다. 카메라 녹화를 다시 시작해 주세요.'))
+  }
 
   function close() {
     if (stopped) return
@@ -67,9 +83,13 @@ export function createCameraSession({
     controller.abort()
     clearTimeout(timer)
     wake?.()
-    if (ended) stream?.getVideoTracks()[0].removeEventListener('ended', ended)
+    const track = stream?.getVideoTracks()[0]
+    track?.removeEventListener('ended', trackEnded)
+    track?.removeEventListener('mute', updateTrackStatus)
+    track?.removeEventListener('unmute', updateTrackStatus)
     stream?.getTracks().forEach((track) => track.stop())
     if (stream && video.srcObject === stream) video.srcObject = null
+    reportCamera('off')
   }
 
   async function stop() {
@@ -80,8 +100,16 @@ export function createCameraSession({
     return stopRequest
   }
 
+  function fail(error) {
+    if (stopped) return
+    onError(error)
+    void stop().catch(() => {})
+    reportCamera('error', error.message)
+  }
+
   async function start() {
     try {
+      reportCamera('preparing')
       if (!stream) stream = await openDefaultCamera(video, { signal: controller.signal })
       if (stopped) {
         await stop()
@@ -89,6 +117,12 @@ export function createCameraSession({
       }
       if (!video.videoWidth || !video.videoHeight)
         throw new Error('카메라에서 영상을 받지 못했습니다.')
+      const track = stream.getVideoTracks()[0]
+      if (!track || track.readyState !== 'live') throw new Error('카메라 연결이 끊겼습니다.')
+      track.addEventListener('ended', trackEnded, { once: true })
+      track.addEventListener('mute', updateTrackStatus)
+      track.addEventListener('unmute', updateTrackStatus)
+      updateTrackStatus()
       const canvas = document.createElement('canvas')
       canvas.width = video.videoWidth
       canvas.height = video.videoHeight
@@ -135,19 +169,13 @@ export function createCameraSession({
             })
         }
       }
-      const fail = (error) => {
-        if (stopped) return
-        onError(error)
-        void stop().catch(() => {})
-      }
-      ended = () => fail(new Error('카메라 연결이 끊겼습니다. 카메라 녹화를 다시 시작해 주세요.'))
-      stream.getVideoTracks()[0].addEventListener('ended', ended, { once: true })
       void pump().catch(fail)
       return run
     } catch (error) {
       const cancelled = stopped
       await stop().catch(() => {})
       if (cancelled) return null
+      reportCamera('error', error.message)
       throw error
     }
   }

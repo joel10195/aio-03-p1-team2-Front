@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { PageRefreshContext } from './PageRefreshContext.js'
 
 // The caller provides a stable loader (useCallback or a memoized API method).
 export function useApiResource(load, onUnauthorized, refreshKey = 0) {
+  const pageRevision = useContext(PageRefreshContext)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,7 +31,7 @@ export function useApiResource(load, onUnauthorized, refreshKey = 0) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [load, onUnauthorized, revision, refreshKey])
+  }, [load, onUnauthorized, revision, pageRevision, refreshKey])
 
   return { data, setData, loading, error, refresh }
 }

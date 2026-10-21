@@ -18,6 +18,7 @@ import ProfilePage from '../features/profile/ProfilePage.jsx'
 import { useProfile } from '../features/profile/useProfile.js'
 import { readProfileAvatar, saveProfileAvatar } from '../features/profile/profileAvatars.js'
 import LivePage from '../features/live/LivePage.jsx'
+import { useMotionCamera } from '../features/live/useMotionCamera.js'
 import OverviewPage from '../features/overview/OverviewPage.jsx'
 import EventsPage from '../features/events/EventsPage.jsx'
 import EventDetailDialog from '../features/events/EventDetailDialog.jsx'
@@ -25,6 +26,7 @@ import AdminCameraPage from '../features/events/AdminCameraPage.jsx'
 import FeedbackPage from '../features/feedback/FeedbackPage.jsx'
 import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
+import { PageRefreshContext } from '../shared/hooks/PageRefreshContext.js'
 import { getDefaultPage } from './navigation.js'
 import { useNotifications } from '../features/notifications/useNotifications.js'
 import NotificationsPanel from '../features/notifications/NotificationsPanel.jsx'
@@ -66,6 +68,7 @@ function AuthenticatedApp({
   initialEventId,
 }) {
   const [busy, setBusy] = useState(false)
+  const [pageRevision, setPageRevision] = useState(0)
   const [selectedEventId, setSelectedEventId] = useState(initialEventId || null)
   // 비전 API는 사진 업로드(FormData)와 증거 사진(blob)을 다루기 때문에 전용 request를 씁니다.
   const visionRequest = useMemo(
@@ -73,6 +76,8 @@ function AuthenticatedApp({
     [session.accessToken],
   )
   const props = { client, user: session.user, onUnauthorized, onBusyChange: setBusy }
+  // [UI-CAM01] 기능·역할: 실시간 보기·운영현황의 카메라 세션 공유. 수행 이유: 메뉴 이동에도 실제 카메라 ON/OFF를 같은 상태로 표시합니다.
+  const camera = useMotionCamera(visionRequest)
   const notifications = useNotifications({
     client,
     baseUrl: API_BASE_URL,
@@ -86,6 +91,12 @@ function AuthenticatedApp({
   }
 
   function navigate(next, options) {
+    const nextPage = typeof next === 'string' ? next : next.page
+    // [UI-NAV01] 기능·역할: 활성 메뉴 재클릭 시 데이터 새로고침. 수행 이유: 홈·실시간 보기·프로필은 기존 동작을 유지하고 다른 화면의 목록만 갱신합니다.
+    if (nextPage === page && !['profile', 'live'].includes(nextPage)) {
+      setPageRevision((value) => value + 1)
+      if (nextPage === 'status') void notifications.refresh()
+    }
     setSelectedEventId(null)
     onNavigate(next, options)
   }
@@ -121,6 +132,7 @@ function AuthenticatedApp({
           onNavigate={navigate}
           refreshKey={refreshKey}
           notifications={notifications}
+          cameraState={camera.cameraState}
           onSelectNotification={selectNotification}
           onSelectEvent={selectEvent}
         />
@@ -164,8 +176,15 @@ function AuthenticatedApp({
       headerActions={<NotificationsPanel resource={notifications} onSelect={selectNotification} />}
     >
       {/* 녹화가 페이지 이동에도 유지되도록 LivePage는 언마운트하지 않고 숨김 처리합니다. */}
-      <LivePage request={visionRequest} visible={page === 'live'} onSelectEvent={selectEvent} />
-      {page !== 'live' && content}
+      <LivePage
+        request={visionRequest}
+        camera={camera}
+        visible={page === 'live'}
+        onSelectEvent={selectEvent}
+      />
+      <PageRefreshContext.Provider value={pageRevision}>
+        {page !== 'live' && content}
+      </PageRefreshContext.Provider>
       {notifications.toast && (
         <aside className="notification-toast" role="status" aria-live="polite">
           <strong>{notifications.toast.verdict === 'uncertain' ? '판단 어려움' : '확인됨'}</strong>

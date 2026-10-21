@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { PageRefreshContext } from '../../shared/hooks/PageRefreshContext.js'
 import { createFeedbackApi } from './feedbackApi.js'
 
 const PAGE_SIZE = 20
+const EMPTY_SEARCH = { q: '', feedbackId: '' }
 const emptyForm = () => ({
   title: '',
   kind: 'false_positive',
@@ -11,6 +13,7 @@ const emptyForm = () => ({
 })
 
 export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, refreshKey }) {
+  const pageRevision = useContext(PageRefreshContext)
   const api = useMemo(() => createFeedbackApi(client), [client])
 
   const [adminView, setAdminView] = useState(user?.role === 'admin')
@@ -18,6 +21,11 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
   const [kind, setKind] = useState('')
   const [status, setStatus] = useState('')
   const [offset, setOffset] = useState(0)
+  // [UI-FB01] 기능·역할: 검색 입력과 적용된 검색 조건 분리. 수행 이유: 검색 버튼·Enter로 조건을 적용하고, 입력을 비우면 즉시 초기화합니다.
+  const [searchField, setSearchField] = useState('text')
+  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState(EMPTY_SEARCH)
+  const [searchError, setSearchError] = useState('')
 
   const [page, setPage] = useState({
     items: [],
@@ -81,7 +89,7 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
 
   useEffect(() => {
     const controller = new AbortController()
-    const queryKey = JSON.stringify([adminView, isAdmin, offset, kind, status])
+    const queryKey = JSON.stringify([adminView, isAdmin, offset, kind, status, search])
     const backgroundRefresh = loadedQuery.current === queryKey
 
     setLoading(!backgroundRefresh)
@@ -96,11 +104,18 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
           offset,
           kind,
           status,
+          ...search,
         },
         controller.signal,
       )
       .then((result) => {
         if (!controller.signal.aborted) {
+          // [UI-FB02] 기능·역할: 마지막 유효 페이지로 보정. 수행 이유: 수정·삭제 후 검색 결과에서 제외되어도 비어 있는 초과 페이지에 남지 않습니다.
+          const lastOffset = Math.max(0, Math.ceil(result.total / PAGE_SIZE) - 1) * PAGE_SIZE
+          if (offset > lastOffset) {
+            setOffset(lastOffset)
+            return
+          }
           setPage(result)
           loadedQuery.current = queryKey
         }
@@ -124,13 +139,67 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
       })
 
     return () => controller.abort()
-  }, [api, adminView, isAdmin, offset, kind, status, revision, refreshKey, onUnauthorized])
+  }, [
+    api,
+    adminView,
+    isAdmin,
+    offset,
+    kind,
+    status,
+    search,
+    revision,
+    pageRevision,
+    refreshKey,
+    onUnauthorized,
+  ])
+
+  function applySearch(event) {
+    event.preventDefault()
+    if (busy) return
+    const value = query.trim()
+    if (searchField === 'text' && value.length > 100) {
+      setSearchError('검색어는 100자 이내로 입력해 주세요.')
+      return
+    }
+    let feedbackId = ''
+    if (searchField === 'id' && value) {
+      const digits = value.replace(/^#/, '')
+      if (!/^\d+$/.test(digits) || BigInt(digits) < 1n || BigInt(digits) > 9223372036854775807n) {
+        setSearchError('올바른 피드백 번호를 입력해 주세요. 예: 1034 또는 #1034')
+        return
+      }
+      feedbackId = String(BigInt(digits))
+    }
+    setSearch({ q: searchField === 'text' ? value : '', feedbackId })
+    setOffset(0)
+    setSearchError('')
+    setMessage('')
+    refresh()
+  }
+
+  function resetFilters() {
+    setKind('')
+    setStatus('')
+    setOffset(0)
+    setSearchField('text')
+    setQuery('')
+    setSearch(EMPTY_SEARCH)
+    setSearchError('')
+    refresh()
+  }
+
+  // [UI-FB04] 기능·역할: 검색어 삭제 시 자동 초기화. 수행 이유: X 버튼과 전체 글자 삭제도 초기화 버튼과 같은 전체 조회 상태로 돌아갑니다.
+  function updateQuery(value) {
+    if (!value.trim()) {
+      resetFilters()
+    } else {
+      setQuery(value)
+    }
+  }
 
   function switchView(value) {
     setAdminView(value)
-    setOffset(0)
-    setKind('')
-    setStatus('')
+    resetFilters()
     setEditor(null)
     setMessage('')
     setActionError('')
@@ -200,6 +269,10 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
           setOffset(0)
           setKind('')
           setStatus('')
+          setSearch(EMPTY_SEARCH)
+          setSearchField('text')
+          setQuery('')
+          setSearchError('')
           setMessage('피드백을 등록했어요.')
         }
       }
@@ -241,10 +314,6 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
         setEditor(null)
       }
 
-      if (page.items.length === 1 && offset > 0) {
-        setOffset(Math.max(0, offset - PAGE_SIZE))
-      }
-
       setMessage('피드백을 삭제했어요.')
       refresh()
     } catch (error) {
@@ -263,6 +332,14 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
     adminView,
     isAdmin,
     switchView,
+    search,
+    searchField,
+    setSearchField,
+    query,
+    setQuery: updateQuery,
+    searchError,
+    applySearch,
+    resetFilters,
     kind,
     setKind,
     status,

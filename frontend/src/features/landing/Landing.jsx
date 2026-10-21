@@ -16,7 +16,6 @@ export default function Landing({
   avatarId,
 }) {
   const videoRef = useRef(null)
-  const playRequestedRef = useRef(false)
   const [showVideoControls, setShowVideoControls] = useState(false)
   const [isVideoVisible, setIsVideoVisible] = useState(false)
   const [animateTitle] = useState(() => !hasPlayedTitleAnimation)
@@ -32,7 +31,6 @@ export default function Landing({
   }
 
   function playVideo() {
-    playRequestedRef.current = true
     const video = prepareVideo()
     if (video) void video.play().catch(() => {})
   }
@@ -42,7 +40,6 @@ export default function Landing({
     if (!video) return
     if (video.paused) playVideo()
     else {
-      playRequestedRef.current = false
       video.pause()
       setIsVideoVisible(false)
     }
@@ -98,7 +95,6 @@ export default function Landing({
           }}
           onPointerLeave={(event) => {
             if (event.pointerType === 'mouse') {
-              playRequestedRef.current = false
               videoRef.current?.pause()
               setIsVideoVisible(false)
             }
@@ -125,7 +121,7 @@ export default function Landing({
               prepareVideo()
             }}
             onPlaying={() => {
-              if (playRequestedRef.current) setIsVideoVisible(true)
+              setIsVideoVisible(true)
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {

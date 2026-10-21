@@ -19,18 +19,37 @@ export default function FeedbackPage({
   useNavigationLock(feedback.busy, onBusyChange)
   const { adminView, isAdmin, busy, editor, message, actionError, page, loading, listError } =
     feedback
+  const searchLabel = feedback.search.feedbackId
+    ? `#${feedback.search.feedbackId}`
+    : feedback.search.q
   return (
     <div className="feedback-page">
-      <PageHeading
-        title={adminView ? '고객 피드백 관리' : '고객 피드백'}
-        description={
-          adminView
-            ? '사용자의 의견을 확인하고 처리 상태와 답변을 관리해요.'
-            : '개선할 점이나 불편한 상황을 알려주세요.'
-        }
-      />
+      <div className="feedback-heading">
+        <div>
+          <p className="feedback-eyebrow">FEEDBACK SYSTEM</p>
+          <PageHeading
+            title={adminView ? '고객 피드백 관리' : '고객 피드백'}
+            description={
+              adminView
+                ? '사용자의 의견을 확인하고 처리 상태와 답변을 관리해요.'
+                : '남겨주신 의견과 관리자 답변을 확인해요.'
+            }
+          />
+        </div>
+        {!adminView && (
+          <button
+            type="button"
+            className="button primary"
+            disabled={busy}
+            onClick={() => feedback.openEditor('create')}
+          >
+            + 피드백 작성
+          </button>
+        )}
+      </div>
+      {/* [UI-FB02] 기능·역할: 관리자만 조회 범위 탭 제공. 수행 이유: 일반 사용자는 본인 피드백만 조회하므로 불필요한 전체/내 탭을 렌더링하지 않습니다. */}
       {isAdmin && (
-        <div className="feedback-views" aria-label="피드백 조회 범위">
+        <div className="feedback-views" role="group" aria-label="피드백 조회 범위">
           <button
             type="button"
             className="button"
@@ -51,23 +70,6 @@ export default function FeedbackPage({
           </button>
         </div>
       )}
-      <div className="feedback-toolbar">
-        <span className="muted">
-          {adminView ? '전체 피드백' : '내가 작성한 피드백'}
-          {!loading && !listError ? ` · ${page.total}건` : ''}
-          {feedback.refreshing && <span role="status"> · 최신 내용 확인 중…</span>}
-        </span>
-        {!adminView && (
-          <button
-            type="button"
-            className="button primary"
-            disabled={busy}
-            onClick={() => feedback.openEditor('create')}
-          >
-            + 피드백 작성
-          </button>
-        )}
-      </div>
       <p className="feedback-message" role="status">
         {message}
       </p>
@@ -91,13 +93,33 @@ export default function FeedbackPage({
         />
       )}
       <FeedbackFilters
+        searchField={feedback.searchField}
+        setSearchField={feedback.setSearchField}
+        query={feedback.query}
+        setQuery={feedback.setQuery}
+        searchError={feedback.searchError}
+        applySearch={feedback.applySearch}
+        resetFilters={feedback.resetFilters}
         kind={feedback.kind}
         setKind={feedback.setKind}
         status={feedback.status}
         setStatus={feedback.setStatus}
         setOffset={feedback.setOffset}
         busy={busy}
+        loading={loading}
+        refresh={feedback.refresh}
       />
+      <div className="feedback-results">
+        {feedback.refreshing && <span role="status">최신 내용 확인 중…</span>}
+        <strong role="status" aria-live="polite">
+          {loading
+            ? '검색 결과를 불러오고 있어요…'
+            : listError
+              ? '목록을 불러오지 못했어요.'
+              : `${searchLabel ? `“${searchLabel}” 검색 결과` : adminView ? '전체 피드백' : '내가 작성한 피드백'} · ${page.total}건`}
+        </strong>
+        <span>최신 작성순</span>
+      </div>
       <FeedbackList
         page={page}
         loading={loading}
@@ -105,6 +127,8 @@ export default function FeedbackPage({
         listError={listError}
         kind={feedback.kind}
         status={feedback.status}
+        search={feedback.search}
+        resetFilters={feedback.resetFilters}
         adminView={adminView}
         busy={busy}
         openEditor={feedback.openEditor}
@@ -120,6 +144,7 @@ export default function FeedbackPage({
           onChange={feedback.setOffset}
         />
       )}
+      <p className="feedback-number-note">피드백 번호(#ID)는 등록된 고유 ID를 표시합니다.</p>
     </div>
   )
 }
