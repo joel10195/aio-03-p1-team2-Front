@@ -78,9 +78,6 @@ export default function Landing({
             </span>{' '}
             <span className="landing-title-word">켜져</span>{' '}
             <span className="landing-title-word">있어요</span>
-            <span className="landing-title-bulb" aria-hidden="true">
-              <span className="landing-title-bulb-icon">💡</span>
-            </span>
           </h1>
           <p>노트캠이 집 안의 움직임을 감지하고, 중요한 순간을 놓치지 않도록 알려드려요.</p>
           <button type="button" className="landing-cta" onClick={onLogin}>
