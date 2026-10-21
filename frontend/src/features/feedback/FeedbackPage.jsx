@@ -7,8 +7,15 @@ import FeedbackFilters from './FeedbackFilters.jsx'
 import FeedbackList from './FeedbackList.jsx'
 import './feedback-page.css'
 
-export default function FeedbackPage({ client, user, onUnauthorized, onBusyChange }) {
-  const feedback = useFeedback({ client, user, onUnauthorized })
+export default function FeedbackPage({
+  client,
+  user,
+  onUnauthorized,
+  onBusyChange,
+  targetFeedbackId,
+  refreshKey,
+}) {
+  const feedback = useFeedback({ client, user, onUnauthorized, targetFeedbackId, refreshKey })
   useNavigationLock(feedback.busy, onBusyChange)
   const { adminView, isAdmin, busy, editor, message, actionError, page, loading, listError } =
     feedback
@@ -66,6 +73,7 @@ export default function FeedbackPage({ client, user, onUnauthorized, onBusyChang
       <p className="feedback-message" role="status">
         {message}
       </p>
+      {feedback.targetLoading && <p role="status">선택한 피드백을 불러오고 있어요…</p>}
       {actionError && (
         <p className="form-error alert-box" role="alert">
           {actionError}
@@ -102,6 +110,7 @@ export default function FeedbackPage({ client, user, onUnauthorized, onBusyChang
         refresh={feedback.refresh}
       />
       <div className="feedback-results">
+        {feedback.refreshing && <span role="status">최신 내용 확인 중…</span>}
         <strong role="status" aria-live="polite">
           {loading
             ? '검색 결과를 불러오고 있어요…'
@@ -114,6 +123,7 @@ export default function FeedbackPage({ client, user, onUnauthorized, onBusyChang
       <FeedbackList
         page={page}
         loading={loading}
+        refreshing={feedback.refreshing}
         listError={listError}
         kind={feedback.kind}
         status={feedback.status}

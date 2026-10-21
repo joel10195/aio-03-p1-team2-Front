@@ -77,6 +77,81 @@
   color: #2f7655;
   font-style: normal;
 }
+.landing-title-word {
+  display: inline-block;
+}
+.landing-title-animate .landing-title-word {
+  animation: landing-title-reveal 3s ease-out both;
+}
+.landing-title-animate .landing-title-word:nth-of-type(2) {
+  animation-delay: 1s;
+}
+.landing-title-animate .landing-title-word:nth-of-type(3) {
+  animation-delay: 2s;
+}
+.landing-title-animate .landing-title-word:nth-of-type(4) {
+  animation-delay: 3s;
+}
+.landing-title-animate .landing-title-word:nth-of-type(5) {
+  animation-delay: 4s;
+}
+.landing-title-animate .landing-title-word:nth-of-type(6) {
+  animation-delay: 5s;
+}
+.landing-title-bulb {
+  display: inline-block;
+  margin-left: 0.08em;
+  font-size: 0.76em;
+  line-height: 1;
+  vertical-align: 0.2em;
+}
+.landing-title-bulb-icon {
+  display: inline-block;
+  filter: grayscale(0) brightness(1) drop-shadow(0 0 7px rgba(249, 193, 65, 0.65));
+}
+.landing-title-animate .landing-title-bulb {
+  animation: landing-bulb-appear 2.5s ease-out 5s both;
+}
+.landing-title-animate .landing-title-bulb-icon {
+  animation: landing-bulb-switch-on 1ms steps(1, end) 7.5s both;
+}
+@keyframes landing-title-reveal {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+@keyframes landing-bulb-appear {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes landing-bulb-switch-on {
+  from {
+    filter: grayscale(1) brightness(0.5) drop-shadow(0 0 0 transparent);
+  }
+  to {
+    filter: grayscale(0) brightness(1) drop-shadow(0 0 7px rgba(249, 193, 65, 0.65));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-title-animate .landing-title-word,
+  .landing-title-animate .landing-title-bulb,
+  .landing-title-animate .landing-title-bulb-icon {
+    animation: none;
+  }
+}
 .landing-copy p {
   max-width: 420px;
   margin: 0;
@@ -104,13 +179,31 @@
   overflow: hidden;
   border-radius: 28px;
   background: #dbe3dc;
+  transition: transform 250ms ease;
 }
-.landing-visual img {
+.landing-visual video {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 4/3;
   object-fit: cover;
+}
+.landing-visual-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+.landing-visual-poster.is-hidden {
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .landing-visual:hover {
+    transform: scale(1.025);
+  }
 }
 .landing-visual figcaption {
   position: absolute;

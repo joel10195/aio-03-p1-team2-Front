@@ -12,8 +12,7 @@ const emptyForm = () => ({
   admin_note: '',
 })
 
-export function useFeedback({ client, user, onUnauthorized }) {
-  // [UI-NAV01] 기능·역할: 피드백 메뉴 재클릭 시 목록 재조회. 수행 이유: 작성 중인 입력과 검색·페이지·본인/전체 조회 범위를 유지합니다.
+export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, refreshKey }) {
   const pageRevision = useContext(PageRefreshContext)
   const api = useMemo(() => createFeedbackApi(client), [client])
 
@@ -34,6 +33,7 @@ export function useFeedback({ client, user, onUnauthorized }) {
   })
 
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [listError, setListError] = useState('')
   const [actionError, setActionError] = useState('')
   const [message, setMessage] = useState('')
@@ -42,15 +42,58 @@ export function useFeedback({ client, user, onUnauthorized }) {
   const [editor, setEditor] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [busy, setBusy] = useState(false)
+  const [targetLoading, setTargetLoading] = useState(false)
 
   const actionPending = useRef(false)
+  const loadedQuery = useRef(null)
 
   const isAdmin = user?.role === 'admin'
 
   useEffect(() => {
+    if (!isAdmin || targetFeedbackId == null) return
     const controller = new AbortController()
+    setTargetLoading(true)
+    setActionError('')
+    setAdminView(true)
+    setKind('')
+    setStatus('')
+    setOffset(0)
 
-    setLoading(true)
+    api
+      .getForAdmin(targetFeedbackId, controller.signal)
+      .then((item) => {
+        if (controller.signal.aborted) return
+        setEditor({ type: 'process', item })
+        setForm({
+          title: item.title,
+          kind: item.kind,
+          content: item.content,
+          status: item.status,
+          admin_note: item.admin_note ?? '',
+        })
+        setMessage('')
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        if (error.status === 401) onUnauthorized?.()
+        else if (error.status === 404)
+          setActionError('이 피드백은 삭제되었거나 더 이상 조회할 수 없어요.')
+        else setActionError(error.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTargetLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [api, isAdmin, targetFeedbackId, onUnauthorized])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const queryKey = JSON.stringify([adminView, isAdmin, offset, kind, status, search])
+    const backgroundRefresh = loadedQuery.current === queryKey
+
+    setLoading(!backgroundRefresh)
+    setRefreshing(backgroundRefresh)
     setListError('')
 
     api
@@ -74,6 +117,7 @@ export function useFeedback({ client, user, onUnauthorized }) {
             return
           }
           setPage(result)
+          loadedQuery.current = queryKey
         }
       })
       .catch((error) => {
@@ -90,6 +134,7 @@ export function useFeedback({ client, user, onUnauthorized }) {
       .finally(() => {
         if (!controller.signal.aborted) {
           setLoading(false)
+          setRefreshing(false)
         }
       })
 
@@ -104,6 +149,7 @@ export function useFeedback({ client, user, onUnauthorized }) {
     search,
     revision,
     pageRevision,
+    refreshKey,
     onUnauthorized,
   ])
 
@@ -302,6 +348,7 @@ export function useFeedback({ client, user, onUnauthorized }) {
     setOffset,
     page,
     loading,
+    refreshing,
     listError,
     actionError,
     setActionError,
@@ -311,6 +358,7 @@ export function useFeedback({ client, user, onUnauthorized }) {
     form,
     setForm,
     busy,
+    targetLoading,
     openEditor,
     refresh,
     submit,

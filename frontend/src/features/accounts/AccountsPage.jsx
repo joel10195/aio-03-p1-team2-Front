@@ -6,32 +6,28 @@ import { useAccounts } from './useAccounts.js'
 import AccountsTable from './AccountsTable.jsx'
 import './accounts.css'
 
-export default function AccountsPage({ client, onUnauthorized, onBusyChange }) {
-  const accounts = useAccounts(client, onUnauthorized)
+export default function AccountsPage({ client, onUnauthorized, onBusyChange, refreshKey }) {
+  const accounts = useAccounts(client, onUnauthorized, refreshKey)
   useNavigationLock(accounts.busy, onBusyChange)
   return (
     <div className="accounts-page">
       <PageHeading title="계정 관리" description="사용자 권한과 계정 상태를 관리해요." />
-      <div className="page-toolbar">
-        <span className="muted">
-          전체 사용자{accounts.data ? ` · ${accounts.data.total}명` : ''}
-        </span>
-        <button
-          type="button"
-          className="button"
-          disabled={accounts.busy || accounts.loading}
-          onClick={accounts.refresh}
-        >
-          새로고침
-        </button>
-      </div>
+      <p className="accounts-summary muted">
+        전체 사용자{accounts.data ? ` · ${accounts.data.total}명` : ''}
+        {accounts.loading && accounts.data && <span role="status"> · 최신 내용 확인 중…</span>}
+      </p>
       <p role="status">{accounts.message}</p>
       {accounts.actionError && (
         <p className="form-error alert-box" role="alert">
           {accounts.actionError}
         </p>
       )}
-      <ResourceState loading={accounts.loading} error={accounts.error} onRetry={accounts.refresh}>
+      <ResourceState
+        loading={accounts.loading}
+        error={accounts.error}
+        onRetry={accounts.refresh}
+        hasData={Boolean(accounts.data)}
+      >
         <AccountsTable
           users={accounts.data?.items || []}
           busy={accounts.busy}

@@ -1,5 +1,25 @@
 export function createFeedbackApi(request) {
   return {
+    getForAdmin: async (id, signal) => {
+      const limit = 100
+      let offset = 0
+
+      while (true) {
+        const page = await request(`/api/admin/feedback?limit=${limit}&offset=${offset}`, {
+          signal,
+        })
+        const item = page.items.find((entry) => String(entry.id) === String(id))
+        if (item) return item
+
+        offset += page.items.length
+        if (page.items.length === 0 || offset >= page.total) break
+      }
+
+      const error = new Error('피드백을 찾을 수 없습니다.')
+      error.status = 404
+      throw error
+    },
+
     list: async (
       { admin = false, limit = 20, offset = 0, kind = '', status = '', q = '', feedbackId = '' },
       signal,

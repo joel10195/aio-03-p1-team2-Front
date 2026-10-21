@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createApiClient } from '../shared/api/client.js'
 import { API_BASE_URL } from '../shared/api/config.js'
 import { createRequest } from '../shared/api/request.js'
@@ -32,6 +32,25 @@ import { useNotifications } from '../features/notifications/useNotifications.js'
 import NotificationsPanel from '../features/notifications/NotificationsPanel.jsx'
 import '../features/notifications/notifications.css'
 
+const HOME_RELOAD_KEY = 'notecam:reload-home'
+
+function shouldRestoreHome() {
+  try {
+    return window.sessionStorage.getItem(HOME_RELOAD_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function reloadHome() {
+  try {
+    window.sessionStorage.setItem(HOME_RELOAD_KEY, '1')
+  } catch {
+    // Storage can be disabled; the page can still reload.
+  }
+  window.location.reload()
+}
+
 function AuthenticatedApp({
   session,
   client,
@@ -39,6 +58,8 @@ function AuthenticatedApp({
   avatarId,
   onChooseAvatar,
   page,
+  feedbackTargetId,
+  refreshKey,
   onNavigate,
   onLogout,
   onUnauthorized,
@@ -69,14 +90,15 @@ function AuthenticatedApp({
     void notifications.markRead(notice)
   }
 
-  function navigate(next) {
+  function navigate(next, options) {
+    const nextPage = typeof next === 'string' ? next : next.page
     // [UI-NAV01] 기능·역할: 활성 메뉴 재클릭 시 데이터 새로고침. 수행 이유: 홈·실시간 보기·프로필은 기존 동작을 유지하고 다른 화면의 목록만 갱신합니다.
-    if (next === page && !['profile', 'live'].includes(next)) {
+    if (nextPage === page && !['profile', 'live'].includes(nextPage)) {
       setPageRevision((value) => value + 1)
-      if (next === 'status') void notifications.refresh()
+      if (nextPage === 'status') void notifications.refresh()
     }
     setSelectedEventId(null)
-    onNavigate(next)
+    onNavigate(next, options)
   }
 
   function selectEvent(id) {
@@ -104,11 +126,11 @@ function AuthenticatedApp({
       break
     case 'status':
     case 'admin-overview':
-      // [UI-OV01] 기능·역할: 운영현황에 공통 알림·사건 상세 연결. 수행 이유: 알림 구독과 읽음 상태를 중복 생성하지 않고 재사용합니다.
       content = (
         <OverviewPage
           {...props}
           onNavigate={navigate}
+          refreshKey={refreshKey}
           notifications={notifications}
           cameraState={camera.cameraState}
           onSelectNotification={selectNotification}
@@ -118,13 +140,24 @@ function AuthenticatedApp({
       break
     case 'events':
     case 'admin-events':
-      content = <EventsPage {...props} request={visionRequest} onSelectEvent={selectEvent} />
+      content = (
+        <EventsPage
+          {...props}
+          request={visionRequest}
+          onSelectEvent={selectEvent}
+          onNavigate={navigate}
+          refreshKey={refreshKey}
+        />
+      )
       break
     case 'feedback':
-      content = <FeedbackPage {...props} />
+      content = (
+        <FeedbackPage {...props} targetFeedbackId={feedbackTargetId} refreshKey={refreshKey} />
+      )
       break
     case 'accounts':
-      content = session.user.role === 'admin' ? <AccountsPage {...props} /> : null
+      content =
+        session.user.role === 'admin' ? <AccountsPage {...props} refreshKey={refreshKey} /> : null
       break
     default:
       content = null
@@ -203,7 +236,22 @@ function AuthenticatedShell({
   )
   const profile = useProfile(client, onUnauthorized)
   const [avatarId, setAvatarId] = useState(() => readProfileAvatar(session.user.id))
-  const [page, setPage] = useState(() => entry.page || getDefaultPage(session.user.role))
+  const [destination, setDestination] = useState(() => ({
+    page: entry.page || getDefaultPage(session.user.role),
+  }))
+  const page = destination.page
+
+  function navigate(next, options) {
+    setDestination((current) => {
+      const target = typeof next === 'string' ? { page: next } : next
+      return {
+        ...target,
+        refreshKey:
+          (current.refreshKey ?? 0) +
+          (options?.refreshCurrent && current.page === target.page ? 1 : 0),
+      }
+    })
+  }
 
   function chooseAvatar(choice) {
     setAvatarId(choice.id)
@@ -211,12 +259,12 @@ function AuthenticatedShell({
   }
 
   function goHome() {
-    setPage(getDefaultPage(session.user.role))
+    navigate(getDefaultPage(session.user.role))
     onHome()
   }
 
   function enterService(nextPage = getDefaultPage(session.user.role)) {
-    setPage(nextPage)
+    navigate(nextPage)
     onEnterService()
   }
 
@@ -225,7 +273,7 @@ function AuthenticatedShell({
       <Landing
         onLogin={() => enterService()}
         onLogout={onLogout}
-        onHome={goHome}
+        onHome={reloadHome}
         onProfile={() => enterService('profile')}
         isAuthenticated
         profile={profile.data}
@@ -241,7 +289,9 @@ function AuthenticatedShell({
       avatarId={avatarId}
       onChooseAvatar={chooseAvatar}
       page={page}
-      onNavigate={setPage}
+      feedbackTargetId={destination.feedbackId}
+      refreshKey={destination.refreshKey}
+      onNavigate={navigate}
       onLogout={onLogout}
       onUnauthorized={onUnauthorized}
       onHome={goHome}
@@ -253,7 +303,7 @@ function AuthenticatedShell({
 
 export default function App() {
   const auth = useAuth()
-  const [showHome, setShowHome] = useState(false)
+  const [showHome, setShowHome] = useState(shouldRestoreHome)
   const [callback, setCallback] = useState(() => window.location?.pathname === discordCallbackPath)
   const [entry, setEntry] = useState(() => ({
     eventId: window.location?.href ? readDiscordEventLink(window.location.href) : null,
@@ -262,6 +312,14 @@ export default function App() {
     () => createDiscordApi(API_BASE_URL, auth.session?.accessToken),
     [auth.session?.accessToken],
   )
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.removeItem(HOME_RELOAD_KEY)
+    } catch {
+      // Storage can be disabled.
+    }
+  }, [])
 
   function leaveCallback() {
     window.history.replaceState(null, '', '/')
@@ -326,7 +384,7 @@ export default function App() {
         entry={entry}
       />
     )
-  if (showHome) return <Landing onLogin={enterService} onHome={goHome} />
+  if (showHome) return <Landing onLogin={enterService} onHome={reloadHome} />
   if (auth.showLogin || entry.eventId)
     return (
       <AuthPage
@@ -335,5 +393,5 @@ export default function App() {
         socialLogin={(props) => <DiscordLoginButton api={discordApi} {...props} />}
       />
     )
-  return <Landing onLogin={enterService} onHome={goHome} />
+  return <Landing onLogin={enterService} onHome={reloadHome} />
 }
