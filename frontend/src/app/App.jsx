@@ -59,7 +59,6 @@ function AuthenticatedApp({
   onChooseAvatar,
   page,
   feedbackTargetId,
-  refreshKey,
   onNavigate,
   onLogout,
   onUnauthorized,
@@ -90,7 +89,7 @@ function AuthenticatedApp({
     void notifications.markRead(notice)
   }
 
-  function navigate(next, options) {
+  function navigate(next) {
     const nextPage = typeof next === 'string' ? next : next.page
     // [UI-NAV01] 기능·역할: 활성 메뉴 재클릭 시 데이터 새로고침. 수행 이유: 홈·실시간 보기·프로필은 기존 동작을 유지하고 다른 화면의 목록만 갱신합니다.
     if (nextPage === page && !['profile', 'live'].includes(nextPage)) {
@@ -98,7 +97,7 @@ function AuthenticatedApp({
       if (nextPage === 'status') void notifications.refresh()
     }
     setSelectedEventId(null)
-    onNavigate(next, options)
+    onNavigate(next)
   }
 
   function selectEvent(id) {
@@ -130,7 +129,6 @@ function AuthenticatedApp({
         <OverviewPage
           {...props}
           onNavigate={navigate}
-          refreshKey={refreshKey}
           notifications={notifications}
           cameraState={camera.cameraState}
           onSelectNotification={selectNotification}
@@ -146,18 +144,14 @@ function AuthenticatedApp({
           request={visionRequest}
           onSelectEvent={selectEvent}
           onNavigate={navigate}
-          refreshKey={refreshKey}
         />
       )
       break
     case 'feedback':
-      content = (
-        <FeedbackPage {...props} targetFeedbackId={feedbackTargetId} refreshKey={refreshKey} />
-      )
+      content = <FeedbackPage {...props} targetFeedbackId={feedbackTargetId} />
       break
     case 'accounts':
-      content =
-        session.user.role === 'admin' ? <AccountsPage {...props} refreshKey={refreshKey} /> : null
+      content = session.user.role === 'admin' ? <AccountsPage {...props} /> : null
       break
     default:
       content = null
@@ -241,16 +235,8 @@ function AuthenticatedShell({
   }))
   const page = destination.page
 
-  function navigate(next, options) {
-    setDestination((current) => {
-      const target = typeof next === 'string' ? { page: next } : next
-      return {
-        ...target,
-        refreshKey:
-          (current.refreshKey ?? 0) +
-          (options?.refreshCurrent && current.page === target.page ? 1 : 0),
-      }
-    })
+  function navigate(next) {
+    setDestination(typeof next === 'string' ? { page: next } : next)
   }
 
   function chooseAvatar(choice) {
@@ -290,7 +276,6 @@ function AuthenticatedShell({
       onChooseAvatar={chooseAvatar}
       page={page}
       feedbackTargetId={destination.feedbackId}
-      refreshKey={destination.refreshKey}
       onNavigate={navigate}
       onLogout={onLogout}
       onUnauthorized={onUnauthorized}

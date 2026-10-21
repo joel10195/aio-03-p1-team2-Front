@@ -68,9 +68,9 @@ function changeSummary(item) {
   return changes.join(' · ')
 }
 
-function AuditLog({ client, onUnauthorized, onNavigate, refreshKey }) {
+function AuditLog({ client, onUnauthorized, onNavigate }) {
   const api = useMemo(() => createEventsApi(client), [client])
-  const resource = useApiResource(api.auditLogs, onUnauthorized, refreshKey)
+  const resource = useApiResource(api.auditLogs, onUnauthorized)
   return (
     <>
       <PageHeading
@@ -172,7 +172,7 @@ function AuditLog({ client, onUnauthorized, onNavigate, refreshKey }) {
   )
 }
 
-function EventsLog({ request, onSelectEvent, refreshKey }) {
+function EventsLog({ request, onSelectEvent }) {
   const pageRevision = useContext(PageRefreshContext)
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(false)
@@ -214,7 +214,7 @@ function EventsLog({ request, onSelectEvent, refreshKey }) {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [request, pageRevision, revision, refreshKey])
+  }, [request, pageRevision, revision])
 
   return (
     <section aria-busy={loading}>
@@ -329,16 +329,8 @@ export default function EventsPage({
   request = null,
   onSelectEvent,
   onNavigate,
-  refreshKey,
 }) {
   if (user?.role === 'admin')
-    return (
-      <AuditLog
-        client={client}
-        onUnauthorized={onUnauthorized}
-        onNavigate={onNavigate}
-        refreshKey={refreshKey}
-      />
-    )
-  return <EventsLog request={request} onSelectEvent={onSelectEvent} refreshKey={refreshKey} />
+    return <AuditLog client={client} onUnauthorized={onUnauthorized} onNavigate={onNavigate} />
+  return <EventsLog request={request} onSelectEvent={onSelectEvent} />
 }

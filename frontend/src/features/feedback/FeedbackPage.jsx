@@ -13,9 +13,8 @@ export default function FeedbackPage({
   onUnauthorized,
   onBusyChange,
   targetFeedbackId,
-  refreshKey,
 }) {
-  const feedback = useFeedback({ client, user, onUnauthorized, targetFeedbackId, refreshKey })
+  const feedback = useFeedback({ client, user, onUnauthorized, targetFeedbackId })
   useNavigationLock(feedback.busy, onBusyChange)
   const { adminView, isAdmin, busy, editor, message, actionError, page, loading, listError } =
     feedback

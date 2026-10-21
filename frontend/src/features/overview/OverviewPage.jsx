@@ -163,10 +163,10 @@ function RecentAudit({ items, onNavigate, onOpenFeedback }) {
   )
 }
 
-function AdminOverview({ client, onUnauthorized, onNavigate, onBusyChange, refreshKey }) {
+function AdminOverview({ client, onUnauthorized, onNavigate, onBusyChange }) {
   const api = useMemo(() => createAdminOverviewApi(client), [client])
   const feedbackApi = useMemo(() => createFeedbackApi(client), [client])
-  const resource = useApiResource(api.load, onUnauthorized, refreshKey)
+  const resource = useApiResource(api.load, onUnauthorized)
   const data = resource.data
   const [editor, setEditor] = useState(null)
   const [form, setForm] = useState(null)
@@ -335,7 +335,6 @@ export default function OverviewPage({
   onUnauthorized,
   onNavigate,
   onBusyChange,
-  refreshKey,
   ...userOverviewProps
 }) {
   if (user.role === 'admin')
@@ -345,7 +344,6 @@ export default function OverviewPage({
         onUnauthorized={onUnauthorized}
         onNavigate={onNavigate}
         onBusyChange={onBusyChange}
-        refreshKey={refreshKey}
       />
     )
 
@@ -356,7 +354,6 @@ export default function OverviewPage({
       onUnauthorized={onUnauthorized}
       onNavigate={onNavigate}
       onBusyChange={onBusyChange}
-      refreshKey={refreshKey}
       {...userOverviewProps}
     />
   )

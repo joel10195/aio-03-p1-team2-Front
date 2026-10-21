@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useApiResource } from '../../shared/hooks/useApiResource.js'
 import { createAccountsApi } from './accountsApi.js'
 
-export function useAccounts(client, onUnauthorized, refreshKey) {
+export function useAccounts(client, onUnauthorized) {
   const api = useMemo(() => createAccountsApi(client), [client])
   const [offset, setOffset] = useState(0)
   const [savingId, setSavingId] = useState(null)
@@ -11,7 +11,7 @@ export function useAccounts(client, onUnauthorized, refreshKey) {
   const pending = useRef(false)
   const pageSize = 20
   const load = useCallback((signal) => api.list({ limit: pageSize, offset }, signal), [api, offset])
-  const resource = useApiResource(load, onUnauthorized, refreshKey)
+  const resource = useApiResource(load, onUnauthorized)
 
   async function update(user, field, value) {
     if (pending.current || value === user[field]) return

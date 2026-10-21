@@ -526,6 +526,12 @@ for (const role of ['user', 'admin']) {
         calls.slice(before).some((call) => call.path === path && call.method === 'GET'),
         label,
       )
+    const refreshedQueries = calls.slice(before).map((call) => `${call.path}?${call.query}`)
+    assert.equal(
+      new Set(refreshedQueries).size,
+      refreshedQueries.length,
+      `${label}: a menu reselect must request each query only once`,
+    )
     assert.ok(calls.slice(before).every((call) => call.method === 'GET'))
   }
 

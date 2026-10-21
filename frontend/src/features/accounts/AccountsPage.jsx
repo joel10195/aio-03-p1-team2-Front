@@ -6,8 +6,8 @@ import { useAccounts } from './useAccounts.js'
 import AccountsTable from './AccountsTable.jsx'
 import './accounts.css'
 
-export default function AccountsPage({ client, onUnauthorized, onBusyChange, refreshKey }) {
-  const accounts = useAccounts(client, onUnauthorized, refreshKey)
+export default function AccountsPage({ client, onUnauthorized, onBusyChange }) {
+  const accounts = useAccounts(client, onUnauthorized)
   useNavigationLock(accounts.busy, onBusyChange)
   return (
     <div className="accounts-page">

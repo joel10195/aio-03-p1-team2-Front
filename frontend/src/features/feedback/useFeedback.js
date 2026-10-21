@@ -12,7 +12,7 @@ const emptyForm = () => ({
   admin_note: '',
 })
 
-export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, refreshKey }) {
+export function useFeedback({ client, user, onUnauthorized, targetFeedbackId }) {
   const pageRevision = useContext(PageRefreshContext)
   const api = useMemo(() => createFeedbackApi(client), [client])
 
@@ -149,7 +149,6 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId, re
     search,
     revision,
     pageRevision,
-    refreshKey,
     onUnauthorized,
   ])
 
