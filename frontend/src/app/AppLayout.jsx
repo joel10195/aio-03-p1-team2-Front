@@ -53,7 +53,7 @@ export default function AppLayout({
                   key={id}
                   disabled={busy}
                   aria-current={page === id ? 'page' : undefined}
-                  onClick={() => onNavigate(id)}
+                  onClick={() => onNavigate(id, { refreshCurrent: true })}
                 >
                   {label}
                 </button>

@@ -4,6 +4,7 @@ import { formatFullDate as dateLabel } from '../../shared/utils/formatDate.js'
 export default function FeedbackList({
   page,
   loading,
+  refreshing,
   listError,
   kind,
   status,
@@ -14,7 +15,11 @@ export default function FeedbackList({
   refresh,
 }) {
   return (
-    <section className="panel feedback-list" aria-label="피드백 목록" aria-busy={loading}>
+    <section
+      className="panel feedback-list"
+      aria-label="피드백 목록"
+      aria-busy={loading || refreshing}
+    >
       {loading ? (
         <div className="empty" role="status">
           피드백을 불러오고 있어요…

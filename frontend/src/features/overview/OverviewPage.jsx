@@ -86,14 +86,21 @@ function RecentFeedback({ items, onNavigate }) {
         <ul className="overview-recent-list">
           {items.map((item) => (
             <li key={item.id}>
-              <div>
-                <strong>{item.title}</strong>
-                <small>{FEEDBACK_KINDS[item.kind] || item.kind}</small>
-              </div>
-              <div className="overview-list-meta">
-                <span>{FEEDBACK_STATUSES[item.status] || item.status}</span>
-                <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
-              </div>
+              <button
+                type="button"
+                className="overview-recent-link"
+                aria-label={`${item.title} 피드백 처리`}
+                onClick={() => onNavigate?.({ page: 'feedback', feedbackId: item.id })}
+              >
+                <div>
+                  <strong>{item.title}</strong>
+                  <small>{FEEDBACK_KINDS[item.kind] || item.kind}</small>
+                </div>
+                <div className="overview-list-meta">
+                  <span>{FEEDBACK_STATUSES[item.status] || item.status}</span>
+                  <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
+                </div>
+              </button>
             </li>
           ))}
         </ul>
@@ -122,11 +129,28 @@ function RecentAudit({ items, onNavigate }) {
         <ul className="overview-recent-list">
           {items.map((item) => (
             <li key={item.id}>
-              <strong>{targets[item.target_type] || item.target_type}</strong>
-              <div className="overview-list-meta">
-                <span>{actions[item.action] || item.action}</span>
-                <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
-              </div>
+              <button
+                type="button"
+                className="overview-recent-link"
+                aria-label={
+                  item.target_type === 'feedback'
+                    ? `피드백 #${item.target_id} 처리 페이지로 이동`
+                    : '계정 관리 페이지로 이동'
+                }
+                onClick={() =>
+                  onNavigate?.(
+                    item.target_type === 'feedback'
+                      ? { page: 'feedback', feedbackId: item.target_id }
+                      : 'accounts',
+                  )
+                }
+              >
+                <strong>{targets[item.target_type] || item.target_type}</strong>
+                <div className="overview-list-meta">
+                  <span>{actions[item.action] || item.action}</span>
+                  <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
+                </div>
+              </button>
             </li>
           ))}
         </ul>
@@ -137,26 +161,25 @@ function RecentAudit({ items, onNavigate }) {
   )
 }
 
-function AdminOverview({ client, onUnauthorized, onNavigate }) {
+function AdminOverview({ client, onUnauthorized, onNavigate, refreshKey }) {
   const api = useMemo(() => createAdminOverviewApi(client), [client])
-  const resource = useApiResource(api.load, onUnauthorized)
+  const resource = useApiResource(api.load, onUnauthorized, refreshKey)
   const data = resource.data
 
   return (
     <div className="admin-overview">
-      <div className="overview-toolbar">
-        <PageHeading title="운영현황" description="계정과 고객 피드백의 운영 상태를 확인해요." />
-        <button
-          type="button"
-          className="button"
-          aria-label="운영현황 새로고침"
-          disabled={resource.loading}
-          onClick={resource.refresh}
-        >
-          새로고침
-        </button>
-      </div>
-      <ResourceState loading={resource.loading} error={resource.error} onRetry={resource.refresh}>
+      <PageHeading title="운영현황" description="계정과 고객 피드백의 운영 상태를 확인해요." />
+      {resource.loading && data && (
+        <p className="muted overview-refreshing" role="status">
+          최신 내용 확인 중…
+        </p>
+      )}
+      <ResourceState
+        loading={resource.loading}
+        error={resource.error}
+        onRetry={resource.refresh}
+        hasData={Boolean(data)}
+      >
         {data && (
           <>
             <div className="metric-grid overview-metrics">
@@ -184,10 +207,18 @@ export default function OverviewPage({
   user,
   onUnauthorized,
   onNavigate,
+  refreshKey,
   ...userOverviewProps
 }) {
   if (user.role === 'admin')
-    return <AdminOverview client={client} onUnauthorized={onUnauthorized} onNavigate={onNavigate} />
+    return (
+      <AdminOverview
+        client={client}
+        onUnauthorized={onUnauthorized}
+        onNavigate={onNavigate}
+        refreshKey={refreshKey}
+      />
+    )
 
   // [UI-OV01] 기능·역할: 일반 사용자 운영현황 분리. 수행 이유: 기존 관리자 통계와 권한을 보존하면서 본인 기록을 표시합니다.
   return (
@@ -195,6 +226,7 @@ export default function OverviewPage({
       client={client}
       onUnauthorized={onUnauthorized}
       onNavigate={onNavigate}
+      refreshKey={refreshKey}
       {...userOverviewProps}
     />
   )

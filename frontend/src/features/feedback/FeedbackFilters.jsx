@@ -1,15 +1,6 @@
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from './constants.js'
 
-export default function FeedbackFilters({
-  kind,
-  setKind,
-  status,
-  setStatus,
-  setOffset,
-  busy,
-  loading,
-  refresh,
-}) {
+export default function FeedbackFilters({ kind, setKind, status, setStatus, setOffset, busy }) {
   return (
     <div className="feedback-filters">
       <label>
@@ -53,15 +44,6 @@ export default function FeedbackFilters({
           ))}
         </select>
       </label>
-
-      <button
-        type="button"
-        className="button refresh-button"
-        disabled={busy || loading}
-        onClick={refresh}
-      >
-        새로고침
-      </button>
     </div>
   )
 }

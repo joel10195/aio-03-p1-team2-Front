@@ -1,3 +1,7 @@
+.accounts-page .accounts-summary {
+  margin: 0 0 12px;
+}
+
 .accounts-page .accounts-table-wrap {
   overflow-x: auto;
 }

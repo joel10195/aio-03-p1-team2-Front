@@ -4,6 +4,19 @@ import { build } from 'esbuild'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { createApiClient, ApiError } from '../src/shared/api/client.js'
+import { createFeedbackApi } from '../src/features/feedback/feedbackApi.js'
+
+const lookupOffsets = []
+const pagedFeedbackApi = createFeedbackApi(async (path) => {
+  const offset = new URL(path, 'http://localhost').searchParams.get('offset')
+  lookupOffsets.push(offset)
+  return offset === '0'
+    ? { items: Array.from({ length: 100 }, (_, index) => ({ id: index + 1 })), total: 101 }
+    : { items: [{ id: 500, title: '오래된 의견' }], total: 101 }
+})
+assert.equal((await pagedFeedbackApi.getForAdmin(500)).title, '오래된 의견')
+assert.deepEqual(lookupOffsets, ['0', '100'])
+await assert.rejects(pagedFeedbackApi.getForAdmin(999), { status: 404 })
 
 const require = createRequire(import.meta.url)
 const output = await build({
@@ -188,11 +201,40 @@ function mockApi(role = 'user') {
     }
     if (path === '/api/admin/audit-logs')
       return Response.json({
-        items: [{ id: 10, target_type: 'feedback', action: 'update', created_at: user.created_at }],
-        total: 1,
+        items: [
+          {
+            id: 11,
+            actor_id: user.id,
+            target_type: 'users',
+            target_id: user.id,
+            action: 'update',
+            old_data: { display_name: '이전 이름', role: 'user', status: 'active' },
+            new_data: { display_name: '회원', role: 'admin', status: 'active' },
+            created_at: user.created_at,
+          },
+          {
+            id: 10,
+            actor_id: user.id,
+            target_type: 'feedback',
+            target_id: '1',
+            action: 'update',
+            old_data: { user_id: user.id, title: '첫 의견', status: 'pending' },
+            new_data: { user_id: user.id, title: '첫 의견', status: 'resolved' },
+            created_at: user.created_at,
+          },
+        ],
+        total: 2,
       })
     if (/^\/api\/(admin\/)?feedback(?:\/\d+)?$/.test(path)) {
       const id = Number(path.split('/').at(-1))
+      if (method === 'GET' && /\/\d+$/.test(path)) {
+        if (path.startsWith('/api/admin/'))
+          return Response.json({ detail: 'Not Found' }, { status: 404 })
+        const item = feedback.find((entry) => entry.id === id)
+        return item
+          ? Response.json(item)
+          : Response.json({ detail: '피드백을 찾을 수 없습니다.' }, { status: 404 })
+      }
       if (method === 'POST') feedback.unshift({ ...firstFeedback, ...body, id: 2 })
       if (method === 'PATCH')
         feedback = feedback.map((item) => (item.id === id ? { ...item, ...body } : item))
@@ -393,6 +435,11 @@ assert.ok(screen(view).includes('닉네임: 변경 이름'))
 assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
 await click(view, '이벤트 로그')
 assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
+const eventRequestsBeforeRefresh = calls.filter((call) => call.path === '/api/motion/events').length
+await click(view, '이벤트 로그')
+assert.ok(
+  calls.filter((call) => call.path === '/api/motion/events').length > eventRequestsBeforeRefresh,
+)
 await act(async () => view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).props.onClick())
 assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
 await clickHome(view)
@@ -423,7 +470,27 @@ feedback = [
   { ...firstFeedback, id: 5, title: '미탐 의견', status: 'resolved', kind: 'false_negative' },
   { ...firstFeedback, id: 6, title: '다른 대기 의견', status: 'pending', kind: 'suggestion' },
 ]
-await click(view, '운영현황 새로고침')
+const overviewRequestsBeforeRefresh = calls.filter(
+  (call) => call.path === '/api/admin/audit-logs',
+).length
+let finishOverviewRefresh
+overrides['GET /api/admin/users'] = () =>
+  new Promise((resolve) => {
+    finishOverviewRefresh = () => resolve(Response.json({ items: [account], total: 41 }))
+  })
+await act(async () => {
+  findButton(view, '운영현황').props.onClick()
+  await Promise.resolve()
+})
+assert.ok(screen(view).includes('전체 피드백1건'))
+assert.ok(screen(view).includes('최신 내용 확인 중…'))
+assert.ok(!screen(view).includes('불러오는 중…'))
+await act(async () => finishOverviewRefresh())
+delete overrides['GET /api/admin/users']
+assert.ok(
+  calls.filter((call) => call.path === '/api/admin/audit-logs').length >
+    overviewRequestsBeforeRefresh,
+)
 assert.ok(screen(view).includes('전체 피드백6건'))
 assert.deepEqual(
   view.root
@@ -446,9 +513,26 @@ assert.equal(
     .findAllByType('li').length,
   5,
 )
+await click(view, '첫 의견 피드백 처리')
+assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+assert.ok(screen(view).includes('피드백 처리'))
+assert.equal(view.root.findByProps({ id: 'process-status' }).props.value, 'pending')
+assert.ok(
+  calls.some((call) => call.path === '/api/admin/feedback' && call.query.get('limit') === '100'),
+)
+assert.ok(!calls.some((call) => call.path === '/api/admin/feedback/1' && call.method === 'GET'))
+await click(view, '운영현황')
+await click(view, '피드백 #1 처리 페이지로 이동')
+assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+assert.ok(screen(view).includes('피드백 처리'))
+await click(view, '운영현황')
+await click(view, '계정 관리 페이지로 이동')
+assert.equal(findButton(view, '계정 관리').props['aria-current'], 'page')
+await click(view, '운영현황')
 await act(async () =>
   view.root
     .findByProps({ 'aria-labelledby': 'overview-feedback-title' })
+    .findByProps({ className: 'overview-list-heading' })
     .findByType('button')
     .props.onClick(),
 )
@@ -467,9 +551,38 @@ await click(view, '다음')
 assert.ok(
   calls.some((call) => call.path === '/api/admin/users' && call.query.get('offset') === '20'),
 )
+const accountRequestsBeforeRefresh = calls.filter(
+  (call) => call.path === '/api/admin/users' && call.query.get('offset') === '20',
+).length
+await click(view, '계정 관리')
+assert.ok(
+  calls.filter((call) => call.path === '/api/admin/users' && call.query.get('offset') === '20')
+    .length > accountRequestsBeforeRefresh,
+)
 const usersRequestsBeforeFeedback = calls.filter((call) => call.path === '/api/admin/users').length
 await click(view, '고객 피드백 관리')
 assert.ok(calls.some((call) => call.path === '/api/admin/feedback'))
+const feedbackRequestsBeforeRefresh = calls.filter(
+  (call) => call.path === '/api/admin/feedback',
+).length
+let finishFeedbackRefresh
+overrides['GET /api/admin/feedback'] = () =>
+  new Promise((resolve) => {
+    finishFeedbackRefresh = () =>
+      resolve(Response.json({ items: feedback, total: feedback.length, limit: 20, offset: 0 }))
+  })
+await act(async () => {
+  findButton(view, '고객 피드백 관리').props.onClick()
+  await Promise.resolve()
+})
+assert.ok(screen(view).includes('닉네임: 회원'))
+assert.ok(screen(view).includes('최신 내용 확인 중…'))
+await act(async () => finishFeedbackRefresh())
+delete overrides['GET /api/admin/feedback']
+assert.ok(
+  calls.filter((call) => call.path === '/api/admin/feedback').length >
+    feedbackRequestsBeforeRefresh,
+)
 assert.ok(
   calls.filter((call) => call.path === '/api/admin/users').length > usersRequestsBeforeFeedback,
 )
@@ -495,8 +608,114 @@ assert.ok(view.root.findByProps({ id: 'feedback-kind' }).findByProps({ value: 'a
 await click(view, '취소')
 await click(view, '전체 피드백')
 await click(view, '감사 로그')
-assert.ok(screen(view).includes('feedback'))
-assert.ok(screen(view).includes('update'))
+assert.ok(screen(view).includes('수행자'))
+assert.ok(screen(view).includes('피드백 #1'))
+assert.ok(screen(view).includes('작성자'))
+assert.ok(screen(view).includes('첫 의견'))
+assert.ok(screen(view).includes('권한: 일반 사용자 → 관리자'))
+assert.ok(screen(view).includes('처리 상태: 처리 대기 → 처리 완료'))
+const auditRows = view.root
+  .findByProps({ className: 'dashboard-panel table-panel audit-panel' })
+  .findByType('tbody')
+  .findAllByType('tr')
+assert.deepEqual(
+  view.root
+    .findByProps({ className: 'dashboard-panel table-panel audit-panel' })
+    .findByType('thead')
+    .findAllByType('th')
+    .map(text),
+  ['활동', '수행자', '일시'],
+)
+assert.equal(auditRows[0].findAllByType('td').length, 3)
+assert.ok(text(auditRows[0].findAllByType('td')[0]).includes('회원 계정 수정'))
+assert.ok(!text(auditRows[0].findAllByType('td')[0]).includes('작성자'))
+assert.ok(text(auditRows[1].findAllByType('td')[0]).includes('작성자 회원'))
+assert.equal(text(auditRows[1].findAllByType('td')[1]), '회원')
+assert.ok(
+  !text(view.root.findByProps({ className: 'dashboard-panel table-panel audit-panel' })).includes(
+    user.id,
+  ),
+)
+assert.equal(
+  view.root
+    .findAllByProps({ className: 'audit-person' })
+    .filter((node) => text(node).includes('회원')).length,
+  4,
+)
+await act(async () => auditRows[0].findByProps({ className: 'audit-link' }).props.onClick())
+assert.equal(findButton(view, '계정 관리').props['aria-current'], 'page')
+await click(view, '감사 로그')
+await act(async () =>
+  view.root
+    .findByProps({ className: 'dashboard-panel table-panel audit-panel' })
+    .findByType('tbody')
+    .findAllByType('tr')[1]
+    .findByProps({ className: 'audit-link' })
+    .props.onClick(),
+)
+assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+assert.ok(screen(view).includes('피드백 처리'))
+await click(view, '감사 로그')
+assert.ok(
+  calls.some(
+    (call) =>
+      call.path === '/api/admin/users' &&
+      call.query.get('limit') === '100' &&
+      call.query.get('offset') === '0',
+  ),
+)
+overrides['GET /api/admin/audit-logs'] = () =>
+  Response.json({
+    items: [
+      {
+        id: 12,
+        actor_id: 'admin-1',
+        target_type: 'feedback',
+        target_id: '12',
+        action: 'delete',
+        old_data: { user_id: 'writer-101', title: '두 번째 페이지의 작성자' },
+        new_data: { user_id: 'writer-101', title: '두 번째 페이지의 작성자' },
+        created_at: user.created_at,
+      },
+    ],
+    total: 1,
+  })
+overrides['GET /api/admin/users'] = (_options, parsed) => {
+  const offset = Number(parsed.searchParams.get('offset'))
+  const items =
+    offset === 0
+      ? [
+          { id: 'admin-1', display_name: '담당 관리자' },
+          ...Array.from({ length: 99 }, (_, index) => ({
+            id: `other-${index}`,
+            display_name: `다른 사용자 ${index}`,
+          })),
+        ]
+      : [{ id: 'writer-101', display_name: '피드백 작성자' }]
+  return Response.json({ items, total: 101, limit: 100, offset })
+}
+await click(view, '감사 로그')
+assert.ok(screen(view).includes('담당 관리자'))
+assert.ok(screen(view).includes('피드백 작성자'))
+assert.ok(screen(view).includes('피드백 삭제'))
+await act(async () =>
+  view.root
+    .findByProps({ className: 'dashboard-panel table-panel audit-panel' })
+    .findByType('tbody')
+    .findByProps({ className: 'audit-link' })
+    .props.onClick(),
+)
+assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+assert.ok(screen(view).includes('이 피드백은 삭제되었거나 더 이상 조회할 수 없어요.'))
+await click(view, '감사 로그')
+assert.ok(
+  !text(view.root.findByProps({ className: 'dashboard-panel table-panel audit-panel' })).includes(
+    'writer-101',
+  ),
+)
+assert.ok(
+  calls.some((call) => call.path === '/api/admin/users' && call.query.get('offset') === '100'),
+)
 await unmount(view)
 console.log('PASS admin user updates/pagination, feedback processing/scope and audit logs')
 

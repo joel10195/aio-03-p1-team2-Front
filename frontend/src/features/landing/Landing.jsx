@@ -1,7 +1,10 @@
+import { useEffect, useRef, useState } from 'react'
 import './Landing.css'
 import laptopHero from '../../assets/notecam-laptop-hero.png'
 import logoHorizontal from '../../assets/logo-horizontal.png'
 import ProfileShortcut from '../profile/ProfileShortcut.jsx'
+
+let hasPlayedTitleAnimation = false
 
 export default function Landing({
   onLogin,
@@ -12,6 +15,39 @@ export default function Landing({
   profile,
   avatarId,
 }) {
+  const videoRef = useRef(null)
+  const playRequestedRef = useRef(false)
+  const [showVideoControls, setShowVideoControls] = useState(false)
+  const [isVideoVisible, setIsVideoVisible] = useState(false)
+  const [animateTitle] = useState(() => !hasPlayedTitleAnimation)
+
+  useEffect(() => {
+    hasPlayedTitleAnimation = true
+  }, [])
+
+  function prepareVideo() {
+    const video = videoRef.current
+    if (video && !video.getAttribute('src')) video.src = '/notecam-main-hover.mp4'
+    return video
+  }
+
+  function playVideo() {
+    playRequestedRef.current = true
+    const video = prepareVideo()
+    if (video) void video.play().catch(() => {})
+  }
+
+  function toggleVideo() {
+    const video = prepareVideo()
+    if (!video) return
+    if (video.paused) playVideo()
+    else {
+      playRequestedRef.current = false
+      video.pause()
+      setIsVideoVisible(false)
+    }
+  }
+
   return (
     <main className="landing-page">
       <nav className="landing-nav">
@@ -35,10 +71,19 @@ export default function Landing({
       <section className="landing-hero">
         <div className="landing-copy">
           <span className="landing-eyebrow">HOME, NOTECAM</span>
-          <h1>
-            집을 비운 순간에도
+          <h1 className={animateTitle ? 'landing-title-animate' : undefined}>
+            <span className="landing-title-word">집을</span>{' '}
+            <span className="landing-title-word">비운</span>{' '}
+            <span className="landing-title-word">순간에도</span>
             <br />
-            <em>안심</em>은 켜져 있어요.
+            <span className="landing-title-word">
+              <em>안심</em>은
+            </span>{' '}
+            <span className="landing-title-word">켜져</span>{' '}
+            <span className="landing-title-word">있어요</span>
+            <span className="landing-title-bulb" aria-hidden="true">
+              <span className="landing-title-bulb-icon">💡</span>
+            </span>
           </h1>
           <p>노트캠이 집 안의 움직임을 감지하고, 중요한 순간을 놓치지 않도록 알려드려요.</p>
           <button type="button" className="landing-cta" onClick={onLogin}>
@@ -48,9 +93,56 @@ export default function Landing({
         <figure
           className="landing-visual"
           aria-label="노트북 화면에 거실 카메라 영상이 표시된 모습"
+          onPointerEnter={(event) => {
+            if (event.pointerType === 'mouse') playVideo()
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse') {
+              playRequestedRef.current = false
+              videoRef.current?.pause()
+              setIsVideoVisible(false)
+            }
+          }}
+          onPointerDown={(event) => {
+            if (event.pointerType !== 'mouse' && !showVideoControls) {
+              setShowVideoControls(true)
+              playVideo()
+            }
+          }}
         >
-          <img src={laptopHero} alt="노트북 화면에 거실 카메라 영상이 표시된 NoteCam 서비스 예시" />
-          <figcaption>로그인 후 내 카메라 화면과 감지 기록을 확인할 수 있어요.</figcaption>
+          <video
+            ref={videoRef}
+            poster={laptopHero}
+            preload="none"
+            muted
+            playsInline
+            loop
+            controls={showVideoControls}
+            tabIndex={0}
+            aria-label="NoteCam 서비스 소개 영상. 마우스를 올리거나 화면을 터치하면 재생됩니다."
+            onFocus={() => {
+              setShowVideoControls(true)
+              prepareVideo()
+            }}
+            onPlaying={() => {
+              if (playRequestedRef.current) setIsVideoVisible(true)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                toggleVideo()
+              }
+            }}
+          />
+          <img
+            className={`landing-visual-poster${isVideoVisible ? ' is-hidden' : ''}`}
+            src={laptopHero}
+            alt=""
+            aria-hidden="true"
+          />
+          {!isAuthenticated && (
+            <figcaption>로그인 후 내 카메라 화면과 감지 기록을 확인할 수 있어요.</figcaption>
+          )}
         </figure>
       </section>
 

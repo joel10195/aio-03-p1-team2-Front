@@ -7,47 +7,161 @@ import { createEventsApi } from './eventsApi.js'
 import AnalysisResults from '../../shared/components/AnalysisResults.jsx'
 import './events.css'
 
-function AuditLog({ client, onUnauthorized }) {
+const roleLabels = { user: '일반 사용자', admin: '관리자' }
+const accountStatusLabels = { active: '활성', inactive: '비활성' }
+const feedbackStatusLabels = {
+  pending: '처리 대기',
+  in_progress: '처리 중',
+  resolved: '처리 완료',
+}
+
+function nicknameFor(usersById, id, snapshotName = '') {
+  return usersById.get(id)?.display_name?.trim() || snapshotName?.trim() || ''
+}
+
+function AuditPerson({ nickname }) {
+  return <span className="audit-person">{nickname || '닉네임 확인 불가'}</span>
+}
+
+function formatAuditDate(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '-'
+  return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Seoul',
+  }).format(date)
+}
+
+function changeSummary(item) {
+  if (item.action !== 'update') return ''
+
+  const before = item.old_data ?? {}
+  const after = item.new_data ?? {}
+  const changes = []
+  const fields =
+    item.target_type === 'users'
+      ? [
+          ['display_name', '닉네임'],
+          ['role', '권한', roleLabels],
+          ['status', '상태', accountStatusLabels],
+        ]
+      : [
+          ['status', '처리 상태', feedbackStatusLabels],
+          ['admin_note', '관리 메모'],
+        ]
+
+  for (const [key, label, values] of fields) {
+    if (before[key] === after[key]) continue
+    if (key === 'admin_note') changes.push('관리 메모 변경')
+    else
+      changes.push(
+        `${label}: ${values?.[before[key]] ?? before[key] ?? '없음'} → ${values?.[after[key]] ?? after[key] ?? '없음'}`,
+      )
+  }
+
+  return changes.join(' · ')
+}
+
+function AuditLog({ client, onUnauthorized, onNavigate, refreshKey }) {
   const api = useMemo(() => createEventsApi(client), [client])
-  const resource = useApiResource(api.auditLogs, onUnauthorized)
+  const resource = useApiResource(api.auditLogs, onUnauthorized, refreshKey)
   return (
     <>
       <PageHeading
         title="관리자 감사 로그"
         description="계정과 피드백의 최근 변경 내역을 확인해요."
       />
-      <div className="page-toolbar">
-        <span className="muted">최근 최대 20건</span>
-        <button
-          type="button"
-          className="button"
-          disabled={resource.loading}
-          onClick={resource.refresh}
-        >
-          새로고침
-        </button>
-      </div>
-      <ResourceState loading={resource.loading} error={resource.error} onRetry={resource.refresh}>
-        <section className="dashboard-panel table-panel">
+      <p className="audit-scope muted">
+        최근 최대 20건
+        {resource.loading && resource.data && <span role="status"> · 최신 내용 확인 중…</span>}
+      </p>
+      <ResourceState
+        loading={resource.loading}
+        error={resource.error}
+        onRetry={resource.refresh}
+        hasData={Boolean(resource.data)}
+      >
+        <section className="dashboard-panel table-panel audit-panel">
+          {resource.data?.identityError && (
+            <p className="audit-lookup-warning" role="status">
+              {resource.data.identityError}
+            </p>
+          )}
           {!resource.data?.items.length ? (
             <p className="empty">표시할 기록이 없어요.</p>
           ) : (
             <table>
               <thead>
                 <tr>
-                  <th>대상</th>
-                  <th>동작</th>
-                  <th>시간</th>
+                  <th scope="col">활동</th>
+                  <th scope="col">수행자</th>
+                  <th scope="col">일시</th>
                 </tr>
               </thead>
               <tbody>
-                {resource.data.items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.target_type}</td>
-                    <td>{item.action}</td>
-                    <td>{formatDate(item.created_at)}</td>
-                  </tr>
-                ))}
+                {resource.data.items.map((item) => {
+                  const usersById = resource.data.usersById
+                  const snapshot = item.new_data ?? item.old_data ?? {}
+                  const authorId = item.new_data?.user_id ?? item.old_data?.user_id
+                  const action =
+                    { create: '생성', update: '수정', delete: '삭제' }[item.action] ?? item.action
+                  const summary = changeSummary(item)
+                  return (
+                    <tr key={item.id}>
+                      <td className="audit-activity">
+                        <button
+                          type="button"
+                          className="audit-link"
+                          onClick={() =>
+                            onNavigate?.(
+                              item.target_type === 'feedback'
+                                ? { page: 'feedback', feedbackId: item.target_id }
+                                : 'accounts',
+                            )
+                          }
+                        >
+                          <strong className="audit-activity-title">
+                            {item.target_type === 'users' ? (
+                              <>
+                                <AuditPerson
+                                  nickname={nicknameFor(
+                                    usersById,
+                                    item.target_id,
+                                    snapshot.display_name,
+                                  )}
+                                />
+                                {' 계정'}
+                              </>
+                            ) : snapshot.title ? (
+                              `‘${snapshot.title}’ 피드백`
+                            ) : (
+                              `피드백 #${item.target_id}`
+                            )}{' '}
+                            {action}
+                          </strong>
+                          {summary && <span className="audit-change">{summary}</span>}
+                          {item.target_type === 'feedback' && (
+                            <span className="audit-meta">
+                              작성자 <AuditPerson nickname={nicknameFor(usersById, authorId)} />
+                              <span aria-hidden="true">·</span> 피드백 #{item.target_id}
+                            </span>
+                          )}
+                        </button>
+                      </td>
+                      <td className="audit-actor">
+                        <AuditPerson nickname={nicknameFor(usersById, item.actor_id)} />
+                      </td>
+                      <td className="audit-time">
+                        <time dateTime={item.created_at}>{formatAuditDate(item.created_at)}</time>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           )}
@@ -57,7 +171,7 @@ function AuditLog({ client, onUnauthorized }) {
   )
 }
 
-function EventsLog({ request, onSelectEvent }) {
+function EventsLog({ request, onSelectEvent, refreshKey }) {
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -94,7 +208,7 @@ function EventsLog({ request, onSelectEvent }) {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [request])
+  }, [request, refreshKey])
 
   return (
     <section aria-busy={loading}>
@@ -180,7 +294,17 @@ export default function EventsPage({
   onUnauthorized,
   request = null,
   onSelectEvent,
+  onNavigate,
+  refreshKey,
 }) {
-  if (user?.role === 'admin') return <AuditLog client={client} onUnauthorized={onUnauthorized} />
-  return <EventsLog request={request} onSelectEvent={onSelectEvent} />
+  if (user?.role === 'admin')
+    return (
+      <AuditLog
+        client={client}
+        onUnauthorized={onUnauthorized}
+        onNavigate={onNavigate}
+        refreshKey={refreshKey}
+      />
+    )
+  return <EventsLog request={request} onSelectEvent={onSelectEvent} refreshKey={refreshKey} />
 }

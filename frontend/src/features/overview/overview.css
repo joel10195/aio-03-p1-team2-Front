@@ -1,17 +1,5 @@
-.overview-toolbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.overview-toolbar .dashboard-heading {
-  margin-bottom: 0;
-}
-
-.overview-toolbar > button {
-  flex: none;
+.overview-refreshing {
+  margin: -8px 0 12px;
 }
 
 .overview-metrics {
@@ -146,16 +134,33 @@
 }
 
 .overview-recent-list li {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+
+.overview-panel .overview-recent-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-width: 0;
+  width: 100%;
   padding: 12px 0;
-  border-top: 1px solid var(--line);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
 }
 
-.overview-recent-list li > div:first-child {
+.overview-panel .overview-recent-link:hover {
+  color: var(--green);
+}
+
+.overview-panel .overview-recent-link:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.overview-recent-link > div:first-child {
   min-width: 0;
 }
 
