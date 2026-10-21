@@ -67,7 +67,7 @@ export default function FeedbackList({
       ) : (
         page.items.map((item) => (
           <article className="feedback-item" key={item.id} aria-label={`피드백 #${item.id}`}>
-            <div className="feedback-detail">
+            <div className={`feedback-detail${adminView ? ' actionable' : ''}`}>
               <div className="feedback-title-row">
                 {/* [UI-FB02] 기능·역할: 고유 피드백 번호 공통 표시. 수행 이유: 페이지 순번을 새로 매기지 않고 사용자·관리자가 같은 기록을 번호로 찾게 합니다. */}
                 <span className="feedback-id" aria-label={`피드백 번호 ${item.id}`}>
@@ -106,17 +106,29 @@ export default function FeedbackList({
                   <p>{item.admin_note}</p>
                 </div>
               )}
+
+              {adminView && (
+                <button
+                  type="button"
+                  className="feedback-open-button"
+                  aria-label={`${item.title} 피드백 처리`}
+                  disabled={busy}
+                  onClick={() => openEditor('process', item)}
+                />
+              )}
             </div>
 
             <div className="actions">
-              <button
-                type="button"
-                className="button small"
-                disabled={busy}
-                onClick={() => openEditor(adminView ? 'process' : 'edit', item)}
-              >
-                {adminView ? '처리' : '수정'}
-              </button>
+              {!adminView && (
+                <button
+                  type="button"
+                  className="button small"
+                  disabled={busy}
+                  onClick={() => openEditor('edit', item)}
+                >
+                  수정
+                </button>
+              )}
 
               <button
                 type="button"
