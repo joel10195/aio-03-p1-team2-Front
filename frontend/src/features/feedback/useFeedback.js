@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { PageRefreshContext } from '../../shared/hooks/PageRefreshContext.js'
 import { createFeedbackApi } from './feedbackApi.js'
 
 const PAGE_SIZE = 20
@@ -12,6 +13,8 @@ const emptyForm = () => ({
 })
 
 export function useFeedback({ client, user, onUnauthorized }) {
+  // [UI-NAV01] 기능·역할: 피드백 메뉴 재클릭 시 목록 재조회. 수행 이유: 작성 중인 입력과 검색·페이지·본인/전체 조회 범위를 유지합니다.
+  const pageRevision = useContext(PageRefreshContext)
   const api = useMemo(() => createFeedbackApi(client), [client])
 
   const [adminView, setAdminView] = useState(user?.role === 'admin')
@@ -91,7 +94,18 @@ export function useFeedback({ client, user, onUnauthorized }) {
       })
 
     return () => controller.abort()
-  }, [api, adminView, isAdmin, offset, kind, status, search, revision, onUnauthorized])
+  }, [
+    api,
+    adminView,
+    isAdmin,
+    offset,
+    kind,
+    status,
+    search,
+    revision,
+    pageRevision,
+    onUnauthorized,
+  ])
 
   function applySearch(event) {
     event.preventDefault()

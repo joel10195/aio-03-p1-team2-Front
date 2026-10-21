@@ -433,6 +433,137 @@ console.log(
   'PASS user login, feedback CRUD/filtering, shared navigation and profile errors/success',
 )
 
+// [UI-NAV01] 기능·역할: 사용자·관리자 메뉴 재클릭 검사. 수행 이유: 대상 화면은 다시 조회하고 제외 메뉴·입력·필터·조회 권한은 유지하는지 확인합니다.
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  overrides['GET /api/admin/cameras'] = () => Response.json([])
+  const menus =
+    role === 'admin'
+      ? [
+          ['카메라 기록', ['/api/admin/cameras', '/api/admin/users']],
+          ['운영현황', ['/api/admin/users', '/api/admin/feedback', '/api/admin/audit-logs']],
+          ['감사 로그', ['/api/admin/audit-logs']],
+          ['고객 피드백 관리', ['/api/admin/feedback']],
+          ['계정 관리', ['/api/admin/users']],
+        ]
+      : [
+          ['운영현황', ['/api/motion/events', '/api/feedback', '/api/notifications']],
+          ['이벤트 로그', ['/api/motion/events']],
+          ['고객 피드백', ['/api/feedback']],
+        ]
+  for (const [label, paths] of menus) {
+    await click(view, label)
+    const before = calls.length
+    await click(view, label)
+    for (const path of paths)
+      assert.ok(
+        calls.slice(before).some((call) => call.path === path && call.method === 'GET'),
+        label,
+      )
+    assert.ok(calls.slice(before).every((call) => call.method === 'GET'))
+  }
+
+  const feedbackMenu = role === 'admin' ? '고객 피드백 관리' : '고객 피드백'
+  feedback = Array.from({ length: 25 }, (_, index) => ({ ...firstFeedback, id: index + 1 }))
+  await click(view, feedbackMenu)
+  if (role === 'admin') await click(view, '내 피드백')
+  await change(view, { id: 'feedback-query' }, '첫 의견')
+  await act(async () =>
+    view.root.findByProps({ role: 'search' }).props.onSubmit({ preventDefault() {} }),
+  )
+  await change(view, { 'aria-label': '유형 필터' }, 'suggestion')
+  await change(view, { 'aria-label': '상태 필터' }, 'pending')
+  await click(view, '다음')
+  await click(view, '+ 피드백 작성')
+  await change(view, { id: 'feedback-title' }, '작성 중인 제목')
+  await change(view, { id: 'feedback-content' }, '작성 중인 내용')
+  const beforeRefresh = calls.length
+  feedback[24].title = '첫 의견 최신 제목'
+  await click(view, feedbackMenu)
+  const refreshed = calls.slice(beforeRefresh).find((call) => call.path === '/api/feedback')
+  assert.equal(refreshed.query.get('q'), '첫 의견')
+  assert.equal(refreshed.query.get('kind'), 'suggestion')
+  assert.equal(refreshed.query.get('status'), 'pending')
+  assert.equal(refreshed.query.get('offset'), '20')
+  assert.ok(!calls.slice(beforeRefresh).some((call) => call.path.startsWith('/api/admin/')))
+  assert.ok(screen(view).includes('첫 의견 최신 제목'))
+  assert.equal(view.root.findByProps({ id: 'feedback-title' }).props.value, '작성 중인 제목')
+  assert.equal(view.root.findByProps({ id: 'feedback-content' }).props.value, '작성 중인 내용')
+
+  await click(view, '나의 프로필')
+  await click(view, '닉네임 수정')
+  await change(view, { id: 'profile-nickname' }, '저장 전 이름')
+  const beforeProfile = calls.length
+  await click(view, '나의 프로필')
+  assert.equal(calls.length, beforeProfile)
+  assert.equal(view.root.findByProps({ id: 'profile-nickname' }).props.value, '저장 전 이름')
+  await click(view, '실시간 보기')
+  const beforeLive = calls.length
+  await click(view, '실시간 보기')
+  assert.equal(calls.length, beforeLive)
+  const beforeHome = calls.length
+  await clickHome(view)
+  assert.equal(calls.length, beforeHome)
+  await unmount(view)
+}
+console.log(
+  'PASS menu reselect refresh, own/admin scopes, preserved drafts/filters/pages and home/live/profile exclusions',
+)
+
+// [UI-NAV02] 기능·역할: 이벤트 메뉴의 실제 재조회와 진행 표시 검사. 수행 이유: 기존 기록이 있어도 조회 중 상태·최신 응답 반영·연속 클릭 취소를 검증합니다.
+const originalEvent = { id: 'e'.repeat(32) + '_e000001', detected_at: user.created_at }
+view = await login('user', [originalEvent])
+await click(view, '이벤트 로그')
+const eventStatus = () => text(view.root.findByProps({ 'aria-label': '이벤트 조회 상태' }))
+assert.ok(eventStatus().includes('조회 완료'))
+const pendingEventReads = []
+overrides['GET /api/motion/events'] = (options, url) => {
+  assert.equal(url.searchParams.get('finished_only'), 'true')
+  return new Promise((resolve) => pendingEventReads.push({ resolve, signal: options.signal }))
+}
+await click(view, '이벤트 로그')
+assert.equal(pendingEventReads.length, 1)
+assert.equal(eventStatus(), '이벤트 조회 중…')
+assert.equal(findButton(view, '조회 중…').props.disabled, true)
+assert.equal(
+  view.root.findByProps({ className: 'event-date' }).findByType('time').props.dateTime,
+  user.created_at,
+)
+await click(view, '이벤트 로그')
+assert.equal(pendingEventReads.length, 2)
+assert.equal(pendingEventReads[0].signal.aborted, true)
+await act(async () => pendingEventReads[0].resolve(Response.json([])))
+assert.equal(eventStatus(), '이벤트 조회 중…')
+const latestEvent = { ...originalEvent, detected_at: '2026-10-21T06:00:00Z' }
+await act(async () => pendingEventReads[1].resolve(Response.json([latestEvent])))
+assert.ok(eventStatus().includes('조회 완료'))
+assert.equal(
+  view.root.findByProps({ className: 'event-date' }).findByType('time').props.dateTime,
+  latestEvent.detected_at,
+)
+await click(view, '새로고침')
+assert.equal(pendingEventReads.length, 3)
+await act(async () =>
+  pendingEventReads[2].resolve(Response.json({ detail: '이벤트 조회 실패' }, { status: 503 })),
+)
+assert.equal(eventStatus(), '이벤트 조회 실패')
+assert.ok(
+  view.root.findAllByProps({ role: 'alert' }).some((node) => text(node) === '이벤트 조회 실패'),
+)
+// 명시적 메뉴 클릭은 자동 조회의 비활성 탭 조건과 분리합니다.
+document.hidden = true
+await click(view, '이벤트 로그')
+document.hidden = false
+assert.equal(pendingEventReads.length, 4)
+await act(async () => pendingEventReads[3].resolve(Response.json([])))
+assert.ok(eventStatus().includes('조회 완료'))
+assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
+assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
+await unmount(view)
+console.log(
+  'PASS event menu/button refresh, visible progress with existing rows, latest data, cancelled stale reads and failure recovery',
+)
+
 // [UI-FB03] 기능·역할: 사용자·관리자 공통 번호·서버 전체 검색 검사. 수행 이유: 첫 페이지 밖의 기록, 소유권, 필터·페이지·번호·특수문자를 함께 확인합니다.
 async function searchFeedback(view, query, field = 'text') {
   await change(view, { 'aria-label': '검색 기준' }, field)

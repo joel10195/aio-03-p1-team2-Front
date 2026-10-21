@@ -26,6 +26,7 @@ import AdminCameraPage from '../features/events/AdminCameraPage.jsx'
 import FeedbackPage from '../features/feedback/FeedbackPage.jsx'
 import AccountsPage from '../features/accounts/AccountsPage.jsx'
 import AppLayout from './AppLayout.jsx'
+import { PageRefreshContext } from '../shared/hooks/PageRefreshContext.js'
 import { getDefaultPage } from './navigation.js'
 import { useNotifications } from '../features/notifications/useNotifications.js'
 import NotificationsPanel from '../features/notifications/NotificationsPanel.jsx'
@@ -46,6 +47,7 @@ function AuthenticatedApp({
   initialEventId,
 }) {
   const [busy, setBusy] = useState(false)
+  const [pageRevision, setPageRevision] = useState(0)
   const [selectedEventId, setSelectedEventId] = useState(initialEventId || null)
   // 비전 API는 사진 업로드(FormData)와 증거 사진(blob)을 다루기 때문에 전용 request를 씁니다.
   const visionRequest = useMemo(
@@ -68,6 +70,11 @@ function AuthenticatedApp({
   }
 
   function navigate(next) {
+    // [UI-NAV01] 기능·역할: 활성 메뉴 재클릭 시 데이터 새로고침. 수행 이유: 홈·실시간 보기·프로필은 기존 동작을 유지하고 다른 화면의 목록만 갱신합니다.
+    if (next === page && !['profile', 'live'].includes(next)) {
+      setPageRevision((value) => value + 1)
+      if (next === 'status') void notifications.refresh()
+    }
     setSelectedEventId(null)
     onNavigate(next)
   }
@@ -142,7 +149,9 @@ function AuthenticatedApp({
         visible={page === 'live'}
         onSelectEvent={selectEvent}
       />
-      {page !== 'live' && content}
+      <PageRefreshContext.Provider value={pageRevision}>
+        {page !== 'live' && content}
+      </PageRefreshContext.Provider>
       {notifications.toast && (
         <aside className="notification-toast" role="status" aria-live="polite">
           <strong>{notifications.toast.verdict === 'uncertain' ? '판단 어려움' : '확인됨'}</strong>
