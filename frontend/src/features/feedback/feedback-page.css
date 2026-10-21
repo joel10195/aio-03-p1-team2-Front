@@ -102,23 +102,59 @@
   overflow-wrap: anywhere;
 }
 
+/* [UI-FB05] 기능·역할: 유형·처리 상태 배지 스타일. 수행 이유: 유형별 글자색을 구분하고 처리 상태는 공통 배지 형태와 굵은 글씨로 표시합니다. */
+.feedback-page .kind-tag,
 .feedback-page .status-tag {
   display: inline-block;
   padding: 3px 7px;
   border-radius: 999px;
-  background: var(--subtle);
-  color: var(--muted);
   font-size: 11px;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.feedback-page .kind-tag {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
+
+.feedback-page .kind-tag.false_positive {
+  background: #fff1f0;
+  color: #b42318;
+}
+
+.feedback-page .kind-tag.false_negative {
+  background: #fff7e6;
+  color: #9a4b0a;
+}
+
+.feedback-page .kind-tag.suggestion {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.feedback-page .kind-tag.accurate {
+  background: #ecfdf3;
+  color: #166534;
+}
+
+.feedback-page .status-tag {
+  background: #fce7f3;
+  color: #9d174d;
+  font-weight: 700;
+}
+
+/* [UI-FB06] 기능·역할: 처리 상태별 배지 색상 구분. 수행 이유: 대기는 더 옅은 붉은색, 완료는 연두색으로 구분하고 확인 중은 기존 분홍색을 유지합니다. */
+.feedback-page .status-tag.pending {
+  background: #fff5f5;
+  color: #b42318;
 }
 
 .feedback-page .status-tag.resolved {
-  background: var(--green-soft);
-  color: var(--green);
-}
-
-.feedback-page .status-tag.in_progress {
-  background: light-dark(#fff3d8, #46351d);
-  color: light-dark(#a56d19, #f0ca83);
+  background: #ecfccb;
+  color: #3f6212;
 }
 
 .feedback-page .feedback-message {

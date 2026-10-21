@@ -74,7 +74,10 @@ export default function FeedbackList({
               </div>
 
               <div className="feedback-meta">
-                {FEEDBACK_KINDS[item.kind] ?? item.kind}
+                {/* [UI-FB05] 기능·역할: 피드백 유형별 공통 배지 표시. 수행 이유: 사용자·관리자가 같은 위치에서 유형을 색상과 이름으로 구분합니다. */}
+                <span className={`kind-tag ${item.kind}`}>
+                  {FEEDBACK_KINDS[item.kind] ?? item.kind}
+                </span>
                 {' · '}
                 <time dateTime={item.created_at}>{dateLabel(item.created_at)}</time>
                 {' · '}
