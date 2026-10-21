@@ -74,7 +74,7 @@ export default function FeedbackPage({
         {message}
       </p>
       {feedback.targetLoading && <p role="status">선택한 피드백을 불러오고 있어요…</p>}
-      {actionError && (
+      {actionError && editor?.type !== 'process' && (
         <p className="form-error alert-box" role="alert">
           {actionError}
         </p>
@@ -85,6 +85,7 @@ export default function FeedbackPage({
           form={feedback.form}
           setForm={feedback.setForm}
           busy={busy}
+          error={actionError}
           onSubmit={feedback.submit}
           onCancel={() => {
             feedback.setEditor(null)
