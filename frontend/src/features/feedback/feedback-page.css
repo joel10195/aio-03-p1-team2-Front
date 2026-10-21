@@ -83,6 +83,40 @@
   min-width: 0;
 }
 
+.feedback-page .feedback-detail.actionable {
+  position: relative;
+  padding: 10px 12px;
+  margin: -10px -12px;
+  border-radius: 10px;
+  transition: background-color 180ms ease;
+}
+
+.feedback-page .feedback-detail.actionable:hover,
+.feedback-page .feedback-detail.actionable:focus-within {
+  background: var(--green-soft);
+}
+
+.feedback-page .feedback-open-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.feedback-page .feedback-open-button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.feedback-page .feedback-open-button:disabled {
+  cursor: default;
+}
+
 .feedback-page .feedback-title {
   overflow-wrap: anywhere;
 }

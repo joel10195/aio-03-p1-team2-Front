@@ -98,23 +98,6 @@
 .landing-title-animate .landing-title-word:nth-of-type(6) {
   animation-delay: 5s;
 }
-.landing-title-bulb {
-  display: inline-block;
-  margin-left: 0.08em;
-  font-size: 0.76em;
-  line-height: 1;
-  vertical-align: 0.2em;
-}
-.landing-title-bulb-icon {
-  display: inline-block;
-  filter: grayscale(0) brightness(1) drop-shadow(0 0 7px rgba(249, 193, 65, 0.65));
-}
-.landing-title-animate .landing-title-bulb {
-  animation: landing-bulb-appear 2.5s ease-out 5s both;
-}
-.landing-title-animate .landing-title-bulb-icon {
-  animation: landing-bulb-switch-on 1ms steps(1, end) 7.5s both;
-}
 @keyframes landing-title-reveal {
   from {
     opacity: 0;
@@ -127,28 +110,8 @@
     transform: translateY(0);
   }
 }
-@keyframes landing-bulb-appear {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-@keyframes landing-bulb-switch-on {
-  from {
-    filter: grayscale(1) brightness(0.5) drop-shadow(0 0 0 transparent);
-  }
-  to {
-    filter: grayscale(0) brightness(1) drop-shadow(0 0 7px rgba(249, 193, 65, 0.65));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .landing-title-animate .landing-title-word,
-  .landing-title-animate .landing-title-bulb,
-  .landing-title-animate .landing-title-bulb-icon {
+  .landing-title-animate .landing-title-word {
     animation: none;
   }
 }

@@ -975,7 +975,7 @@ assert.ok(
   calls.filter((call) => call.path === '/api/admin/users').length > usersRequestsBeforeFeedback,
 )
 assert.ok(screen(view).includes('닉네임: 회원'))
-await click(view, '처리')
+await click(view, '첫 의견 피드백 처리')
 await change(view, { id: 'process-status' }, 'resolved')
 await change(view, { id: 'admin-note' }, '확인했습니다')
 await submit(view)
