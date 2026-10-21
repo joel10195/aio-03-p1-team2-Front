@@ -1,10 +1,14 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import PageHeading from '../../shared/components/PageHeading.jsx'
 import ResourceState from '../../shared/components/ResourceState.jsx'
 import Metric from '../../shared/components/Metric.jsx'
 import { useApiResource } from '../../shared/hooks/useApiResource.js'
+import { useNavigationLock } from '../../shared/hooks/useNavigationLock.js'
 import { formatDate } from '../../shared/utils/formatDate.js'
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES } from '../feedback/constants.js'
+import { createFeedbackApi } from '../feedback/feedbackApi.js'
+import FeedbackEditor from '../feedback/FeedbackEditor.jsx'
+import '../feedback/feedback-page.css'
 import { createAdminOverviewApi } from './overviewApi.js'
 import UserOverview from './UserOverview.jsx'
 import './overview.css'
@@ -70,7 +74,7 @@ function FeedbackKindChart({ totals, total }) {
   )
 }
 
-function RecentFeedback({ items, onNavigate }) {
+function RecentFeedback({ items, onNavigate, onOpenFeedback }) {
   return (
     <section className="dashboard-panel overview-panel" aria-labelledby="overview-feedback-title">
       <div className="overview-list-heading">
@@ -90,7 +94,7 @@ function RecentFeedback({ items, onNavigate }) {
                 type="button"
                 className="overview-recent-link"
                 aria-label={`${item.title} 피드백 처리`}
-                onClick={() => onNavigate?.({ page: 'feedback', feedbackId: item.id })}
+                onClick={() => onOpenFeedback(item)}
               >
                 <div>
                   <strong>{item.title}</strong>
@@ -111,7 +115,7 @@ function RecentFeedback({ items, onNavigate }) {
   )
 }
 
-function RecentAudit({ items, onNavigate }) {
+function RecentAudit({ items, onNavigate, onOpenFeedback }) {
   const targets = { users: '계정', feedback: '피드백' }
   const actions = { update: '수정', delete: '삭제', create: '생성' }
   return (
@@ -134,15 +138,13 @@ function RecentAudit({ items, onNavigate }) {
                 className="overview-recent-link"
                 aria-label={
                   item.target_type === 'feedback'
-                    ? `피드백 #${item.target_id} 처리 페이지로 이동`
+                    ? `피드백 #${item.target_id} 처리 팝업 열기`
                     : '계정 관리 페이지로 이동'
                 }
                 onClick={() =>
-                  onNavigate?.(
-                    item.target_type === 'feedback'
-                      ? { page: 'feedback', feedbackId: item.target_id }
-                      : 'accounts',
-                  )
+                  item.target_type === 'feedback'
+                    ? onOpenFeedback(item.target_id)
+                    : onNavigate?.('accounts')
                 }
               >
                 <strong>{targets[item.target_type] || item.target_type}</strong>
@@ -161,14 +163,131 @@ function RecentAudit({ items, onNavigate }) {
   )
 }
 
-function AdminOverview({ client, onUnauthorized, onNavigate, refreshKey }) {
+function AdminOverview({ client, onUnauthorized, onNavigate, onBusyChange, refreshKey }) {
   const api = useMemo(() => createAdminOverviewApi(client), [client])
+  const feedbackApi = useMemo(() => createFeedbackApi(client), [client])
   const resource = useApiResource(api.load, onUnauthorized, refreshKey)
   const data = resource.data
+  const [editor, setEditor] = useState(null)
+  const [form, setForm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [lookupId, setLookupId] = useState(null)
+  const [actionError, setActionError] = useState('')
+  const [message, setMessage] = useState('')
+  const lookupController = useRef(null)
+  const actionPending = useRef(false)
+
+  useNavigationLock(busy, onBusyChange)
+  useEffect(() => () => lookupController.current?.abort(), [])
+
+  function showFeedback(item) {
+    setEditor({ type: 'process', item })
+    setForm({
+      title: item.title,
+      kind: item.kind,
+      content: item.content,
+      status: item.status,
+      admin_note: item.admin_note ?? '',
+    })
+    setActionError('')
+    setMessage('')
+  }
+
+  async function openFeedback(itemOrId) {
+    lookupController.current?.abort()
+    lookupController.current = null
+    setLookupId(null)
+    setActionError('')
+    setMessage('')
+
+    if (typeof itemOrId === 'object') {
+      showFeedback(itemOrId)
+      return
+    }
+
+    const recentItem = data?.feedbackItems.find((item) => String(item.id) === String(itemOrId))
+    if (recentItem) {
+      showFeedback(recentItem)
+      return
+    }
+
+    const controller = new AbortController()
+    lookupController.current = controller
+    setLookupId(itemOrId)
+    try {
+      const item = await feedbackApi.getForAdmin(itemOrId, controller.signal)
+      if (!controller.signal.aborted) showFeedback(item)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error.status === 401) onUnauthorized?.()
+      else if (error.status === 404)
+        setActionError('이 피드백은 삭제되었거나 더 이상 조회할 수 없어요.')
+      else setActionError(error.message)
+    } finally {
+      if (!controller.signal.aborted) {
+        lookupController.current = null
+        setLookupId(null)
+      }
+    }
+  }
+
+  async function submitFeedback(event) {
+    event.preventDefault()
+    if (actionPending.current || !editor) return
+
+    actionPending.current = true
+    setBusy(true)
+    setActionError('')
+    try {
+      await feedbackApi.process(editor.item.id, {
+        status: form.status,
+        admin_note: form.admin_note.trim() || null,
+      })
+      setEditor(null)
+      setMessage('처리 상태와 답변을 저장했어요.')
+      resource.refresh()
+    } catch (error) {
+      if (error.status === 401) onUnauthorized?.()
+      else setActionError(error.message)
+    } finally {
+      actionPending.current = false
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="admin-overview">
       <PageHeading title="운영현황" description="계정과 고객 피드백의 운영 상태를 확인해요." />
+      {message && (
+        <p className="overview-action-message" role="status">
+          {message}
+        </p>
+      )}
+      {lookupId != null && (
+        <p className="muted overview-refreshing" role="status">
+          선택한 피드백을 불러오고 있어요…
+        </p>
+      )}
+      {actionError && !editor && (
+        <p className="form-error alert-box" role="alert">
+          {actionError}
+        </p>
+      )}
+      {editor && (
+        <FeedbackEditor
+          editor={editor}
+          form={form}
+          setForm={setForm}
+          busy={busy}
+          error={actionError}
+          onSubmit={submitFeedback}
+          onCancel={() => {
+            if (busy) return
+            setEditor(null)
+            setActionError('')
+          }}
+        />
+      )}
       {resource.loading && data && (
         <p className="muted overview-refreshing" role="status">
           최신 내용 확인 중…
@@ -192,8 +311,16 @@ function AdminOverview({ client, onUnauthorized, onNavigate, refreshKey }) {
               <FeedbackKindChart totals={data.kindTotals} total={data.feedbackTotal} />
             </div>
             <div className="overview-lists">
-              <RecentFeedback items={data.feedbackItems} onNavigate={onNavigate} />
-              <RecentAudit items={data.auditItems} onNavigate={onNavigate} />
+              <RecentFeedback
+                items={data.feedbackItems}
+                onNavigate={onNavigate}
+                onOpenFeedback={openFeedback}
+              />
+              <RecentAudit
+                items={data.auditItems}
+                onNavigate={onNavigate}
+                onOpenFeedback={openFeedback}
+              />
             </div>
           </>
         )}
@@ -207,6 +334,7 @@ export default function OverviewPage({
   user,
   onUnauthorized,
   onNavigate,
+  onBusyChange,
   refreshKey,
   ...userOverviewProps
 }) {
@@ -216,6 +344,7 @@ export default function OverviewPage({
         client={client}
         onUnauthorized={onUnauthorized}
         onNavigate={onNavigate}
+        onBusyChange={onBusyChange}
         refreshKey={refreshKey}
       />
     )
@@ -226,6 +355,7 @@ export default function OverviewPage({
       client={client}
       onUnauthorized={onUnauthorized}
       onNavigate={onNavigate}
+      onBusyChange={onBusyChange}
       refreshKey={refreshKey}
       {...userOverviewProps}
     />

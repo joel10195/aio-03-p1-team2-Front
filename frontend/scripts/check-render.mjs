@@ -902,18 +902,43 @@ assert.equal(
   5,
 )
 await click(view, '첫 의견 피드백 처리')
-assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+assert.equal(findButton(view, '운영현황').props['aria-current'], 'page')
 assert.ok(screen(view).includes('피드백 처리'))
+assert.equal(view.root.findByType('dialog').props['aria-label'], '피드백 처리')
 assert.equal(view.root.findByProps({ id: 'process-status' }).props.value, 'pending')
-assert.ok(
-  calls.some((call) => call.path === '/api/admin/feedback' && call.query.get('limit') === '100'),
-)
 assert.ok(!calls.some((call) => call.path === '/api/admin/feedback/1' && call.method === 'GET'))
-await click(view, '운영현황')
-await click(view, '피드백 #1 처리 페이지로 이동')
-assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
+await change(view, { id: 'process-status' }, 'in_progress')
+await change(view, { id: 'admin-note' }, '운영현황에서 확인했어요')
+overrides['PATCH /api/admin/feedback/1'] = () =>
+  Response.json({ detail: '운영현황 저장 실패' }, { status: 503 })
+await submit(view)
+assert.ok(text(view.root.findByType('dialog')).includes('운영현황 저장 실패'))
+delete overrides['PATCH /api/admin/feedback/1']
+const overviewRequestsBeforeSave = calls.filter(
+  (call) => call.path === '/api/admin/audit-logs',
+).length
+await submit(view)
+assert.equal(view.root.findAllByType('dialog').length, 0)
+assert.equal(findButton(view, '운영현황').props['aria-current'], 'page')
+assert.equal(feedback[0].status, 'in_progress')
+assert.equal(feedback[0].admin_note, '운영현황에서 확인했어요')
+assert.ok(screen(view).includes('처리 상태와 답변을 저장했어요'))
+assert.ok(
+  calls.filter((call) => call.path === '/api/admin/audit-logs').length > overviewRequestsBeforeSave,
+)
+assert.deepEqual(
+  view.root
+    .findByProps({ className: 'overview-status-legend' })
+    .findAllByType('strong')
+    .map((node) => text(node)),
+  ['1건', '2건', '3건'],
+)
+await click(view, '피드백 #1 처리 팝업 열기')
+assert.equal(findButton(view, '운영현황').props['aria-current'], 'page')
 assert.ok(screen(view).includes('피드백 처리'))
-await click(view, '운영현황')
+assert.equal(view.root.findByType('dialog').props['aria-label'], '피드백 처리')
+assert.equal(view.root.findByProps({ id: 'process-status' }).props.value, 'in_progress')
+await click(view, '창 닫기')
 await click(view, '계정 관리 페이지로 이동')
 assert.equal(findButton(view, '계정 관리').props['aria-current'], 'page')
 await click(view, '운영현황')
@@ -976,9 +1001,16 @@ assert.ok(
 )
 assert.ok(screen(view).includes('닉네임: 회원'))
 await click(view, '첫 의견 피드백 처리')
+assert.equal(view.root.findByType('dialog').props['aria-label'], '피드백 처리')
 await change(view, { id: 'process-status' }, 'resolved')
 await change(view, { id: 'admin-note' }, '확인했습니다')
+overrides['PATCH /api/admin/feedback/1'] = () =>
+  Response.json({ detail: '저장 실패' }, { status: 503 })
 await submit(view)
+assert.ok(text(view.root.findByType('dialog')).includes('저장 실패'))
+delete overrides['PATCH /api/admin/feedback/1']
+await submit(view)
+assert.equal(view.root.findAllByType('dialog').length, 0)
 assert.equal(feedback[0].status, 'resolved')
 assert.equal(feedback[0].admin_note, '확인했습니다')
 const adminRequestsBeforeOwnFeedback = calls.filter((call) =>
@@ -1043,6 +1075,8 @@ await act(async () =>
 )
 assert.equal(findButton(view, '고객 피드백 관리').props['aria-current'], 'page')
 assert.ok(screen(view).includes('피드백 처리'))
+assert.equal(view.root.findByType('dialog').props['aria-label'], '피드백 처리')
+await click(view, '창 닫기')
 await click(view, '감사 로그')
 assert.ok(
   calls.some(

@@ -2,6 +2,12 @@
   margin: -8px 0 12px;
 }
 
+.overview-action-message {
+  margin: -8px 0 12px;
+  color: var(--green);
+  font-size: 12px;
+}
+
 .overview-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
