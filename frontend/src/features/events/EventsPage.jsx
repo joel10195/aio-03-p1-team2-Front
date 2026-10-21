@@ -105,8 +105,9 @@ function EventsLog({ request, onSelectEvent }) {
 
   return (
     <section aria-busy={loading}>
+      {/* [UI-NAV03] 기능·역할: 모니터링현황 제목 통일. 수행 이유: 일반 사용자 메뉴와 같은 명칭으로 감지·촬영·분석 기록을 안내합니다. */}
       <PageHeading
-        title="이벤트 로그"
+        title="모니터링현황"
         description="촬영이 끝난 사건의 사진과 AI 분석 기록이에요."
       />
       {/* [UI-NAV02] 기능·역할: 이벤트 목록의 조회 진행·완료 표시. 수행 이유: 기존 기록이 그대로인 경우에도 메뉴 재클릭으로 새로 조회했는지 확인할 수 있습니다. */}

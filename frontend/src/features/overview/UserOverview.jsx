@@ -169,7 +169,7 @@ function MotionRecords({ items, onSelectEvent }) {
             <button
               type="button"
               className="user-overview-record"
-              aria-label={`${event.id} 운영현황 사건 상세 보기`}
+              aria-label={`${event.id} 내 대시보드 사건 상세 보기`}
               onClick={() => onSelectEvent(event.id)}
             >
               <time
@@ -288,9 +288,10 @@ export default function UserOverview({
     <div className="user-overview">
       <div className="overview-toolbar">
         <div>
-          <p className="user-overview-eyebrow">MY OVERVIEW</p>
+          {/* [UI-NAV03] 기능·역할: 내 대시보드 제목 통일. 수행 이유: 일반 사용자 메뉴와 페이지 제목·접근성 안내에 같은 명칭을 사용합니다. */}
+          <p className="user-overview-eyebrow">MY DASHBOARD</p>
           <PageHeading
-            title="운영현황"
+            title="내 대시보드"
             description="내 카메라의 최근 기록과 확인할 소식을 모았어요."
           />
         </div>
@@ -299,7 +300,7 @@ export default function UserOverview({
           <button
             type="button"
             className="button"
-            aria-label="운영현황 새로고침"
+            aria-label="내 대시보드 새로고침"
             disabled={events.loading || feedback.loading}
             onClick={refresh}
           >
@@ -460,7 +461,7 @@ export default function UserOverview({
                     <button
                       type="button"
                       className={`user-overview-notice${notice.read ? ' is-read' : ''}`}
-                      aria-label={`${notice.id} 운영현황 알림 확인`}
+                      aria-label={`${notice.id} 내 대시보드 알림 확인`}
                       onClick={() => onSelectNotification(notice)}
                     >
                       <span className="user-overview-notice-dot" aria-hidden="true" />

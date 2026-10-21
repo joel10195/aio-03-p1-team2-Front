@@ -312,7 +312,7 @@ assert.ok(screen(view).includes('최근 움직임'))
 await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
 await click(view, '알림')
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(screen(view).includes('CAMERA OFF'))
 assert.ok(screen(view).includes('최근 분석 처리 현황'))
 assert.ok(!screen(view).includes('현재 분석 기준'))
@@ -411,7 +411,7 @@ assert.equal(view.root.findAllByProps({ id: 'profile-nickname' }).length, 0)
 await click(view, '고객 피드백')
 assert.ok(screen(view).includes('닉네임: 변경 이름'))
 assert.ok(!calls.some((call) => call.path.startsWith('/api/admin/')))
-await click(view, '이벤트 로그')
+await click(view, '모니터링현황')
 assert.ok(screen(view).includes('표시할 이벤트가 없어요.'))
 await act(async () => view.root.findByProps({ 'aria-label': '나의 프로필로 이동' }).props.onClick())
 assert.equal(findButton(view, '나의 프로필').props['aria-current'], 'page')
@@ -433,7 +433,7 @@ console.log(
   'PASS user login, feedback CRUD/filtering, shared navigation and profile errors/success',
 )
 
-// [UI-NAV01] 기능·역할: 사용자·관리자 메뉴 재클릭 검사. 수행 이유: 대상 화면은 다시 조회하고 제외 메뉴·입력·필터·조회 권한은 유지하는지 확인합니다.
+// [UI-NAV03] 기능·역할: 변경된 사용자 명칭·기존 관리자 명칭으로 메뉴 재클릭 검사. 수행 이유: 대상 화면은 다시 조회하고 제외 메뉴·입력·필터·조회 권한은 유지하는지 확인합니다.
 for (const role of ['user', 'admin']) {
   view = await login(role)
   overrides['GET /api/admin/cameras'] = () => Response.json([])
@@ -447,8 +447,8 @@ for (const role of ['user', 'admin']) {
           ['계정 관리', ['/api/admin/users']],
         ]
       : [
-          ['운영현황', ['/api/motion/events', '/api/feedback', '/api/notifications']],
-          ['이벤트 로그', ['/api/motion/events']],
+          ['내 대시보드', ['/api/motion/events', '/api/feedback', '/api/notifications']],
+          ['모니터링현황', ['/api/motion/events']],
           ['고객 피드백', ['/api/feedback']],
         ]
   for (const [label, paths] of menus) {
@@ -513,7 +513,7 @@ console.log(
 // [UI-NAV02] 기능·역할: 이벤트 메뉴의 실제 재조회와 진행 표시 검사. 수행 이유: 기존 기록이 있어도 조회 중 상태·최신 응답 반영·연속 클릭 취소를 검증합니다.
 const originalEvent = { id: 'e'.repeat(32) + '_e000001', detected_at: user.created_at }
 view = await login('user', [originalEvent])
-await click(view, '이벤트 로그')
+await click(view, '모니터링현황')
 const eventStatus = () => text(view.root.findByProps({ 'aria-label': '이벤트 조회 상태' }))
 assert.ok(eventStatus().includes('조회 완료'))
 const pendingEventReads = []
@@ -521,7 +521,7 @@ overrides['GET /api/motion/events'] = (options, url) => {
   assert.equal(url.searchParams.get('finished_only'), 'true')
   return new Promise((resolve) => pendingEventReads.push({ resolve, signal: options.signal }))
 }
-await click(view, '이벤트 로그')
+await click(view, '모니터링현황')
 assert.equal(pendingEventReads.length, 1)
 assert.equal(eventStatus(), '이벤트 조회 중…')
 assert.equal(findButton(view, '조회 중…').props.disabled, true)
@@ -529,7 +529,7 @@ assert.equal(
   view.root.findByProps({ className: 'event-date' }).findByType('time').props.dateTime,
   user.created_at,
 )
-await click(view, '이벤트 로그')
+await click(view, '모니터링현황')
 assert.equal(pendingEventReads.length, 2)
 assert.equal(pendingEventReads[0].signal.aborted, true)
 await act(async () => pendingEventReads[0].resolve(Response.json([])))
@@ -552,7 +552,7 @@ assert.ok(
 )
 // 명시적 메뉴 클릭은 자동 조회의 비활성 탭 조건과 분리합니다.
 document.hidden = true
-await click(view, '이벤트 로그')
+await click(view, '모니터링현황')
 document.hidden = false
 assert.equal(pendingEventReads.length, 4)
 await act(async () => pendingEventReads[3].resolve(Response.json([])))
@@ -1490,8 +1490,8 @@ notices = Array.from({ length: 6 }, (_, index) => ({
 const overviewStreamsBefore = calls.filter(
   (call) => call.path === '/api/notifications/stream',
 ).length
-await click(view, '운영현황')
-await click(view, '운영현황 새로고침')
+await click(view, '내 대시보드')
+await click(view, '내 대시보드 새로고침')
 const overviewRoot = () => view.root.findByProps({ className: 'user-overview' })
 const overviewCardText = (label) => text(overviewRoot().findByProps({ 'aria-label': label }))
 // [UI-CAM03] 기능·역할: 과거 실행과 현재 카메라 상태 분리 검사. 수행 이유: 서버의 최근 작업이 running이어도 이 브라우저가 촬영하지 않으면 OFF여야 합니다.
@@ -1574,11 +1574,11 @@ await click(view, '최근 5건 보기 →')
 await click(view, '최근 20건 중 · 기록 확인 →')
 assert.equal(view.root.findByType('dialog').findAllByType('li').length, 3)
 await click(view, '창 닫기')
-await click(view, `${overviewEvents[1].id} 운영현황 사건 상세 보기`)
+await click(view, `${overviewEvents[1].id} 내 대시보드 사건 상세 보기`)
 assert.ok(screen(view).includes('운영현황 상세 질문'))
 assert.ok(screen(view).includes('운영현황 판단 어려움 설명'))
 await click(view, '창 닫기')
-await click(view, '10 운영현황 알림 확인')
+await click(view, '10 내 대시보드 알림 확인')
 assert.equal(notices[0].read, true)
 assert.ok(text(overviewRoot()).includes('최근 5건 중 미확인 1건'))
 assert.equal(
@@ -1589,7 +1589,7 @@ assert.equal(
 await click(view, '창 닫기')
 overrides['GET /api/motion/events'] = () =>
   Response.json({ detail: '움직임 조회 실패 검사' }, { status: 503 })
-await click(view, '운영현황 새로고침')
+await click(view, '내 대시보드 새로고침')
 assert.ok(overviewCardText('마지막 움직임').includes('조회 불가'))
 assert.ok(overviewCardText('확인이 필요한 기록').includes('조회 불가'))
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
@@ -1607,7 +1607,7 @@ overrides['GET /api/feedback'] = () =>
   Response.json({ detail: '피드백 조회 실패 검사' }, { status: 503 })
 overrides['GET /api/notifications'] = () =>
   Response.json({ detail: '알림 조회 실패 검사' }, { status: 503 })
-await click(view, '운영현황 새로고침')
+await click(view, '내 대시보드 새로고침')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('처리 대기 내 피드백').includes('조회 불가'))
 assert.ok(!overviewCardText('처리 대기 내 피드백').includes('0건'))
@@ -1629,7 +1629,7 @@ motionEvents = []
 overviewRuns = []
 feedback = []
 notices = []
-await click(view, '운영현황 새로고침')
+await click(view, '내 대시보드 새로고침')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.ok(overviewCardText('마지막 움직임').includes('기록 없음'))
 assert.ok(overviewCardText('확인이 필요한 기록').includes('0건'))
@@ -1640,7 +1640,7 @@ assert.ok(!text(overviewRoot()).includes('현재 분석 기준'))
 await click(view, '내 피드백 상태 보기 →')
 assert.equal(findButton(view, '고객 피드백').props['aria-current'], 'page')
 overrides['GET /api/motion/events'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(screen(view).includes('로그인이 만료되었습니다'))
 await unmount(view)
 console.log(
@@ -1655,7 +1655,7 @@ overrides['GET /api/motion/events'] = (options) => {
     finishOverview = resolve
   })
 }
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 delete overrides['GET /api/motion/events']
 await click(view, '고객 피드백')
 assert.equal(overviewPendingSignal.aborted, true)
@@ -1717,18 +1717,18 @@ overrides[`POST /api/motion/runs/${cameraRun.id}/stop`] = () =>
         completeCameraStop = resolve
       })
     : Response.json({ ...cameraRun, status: 'stopped' })
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.equal(cameraOpenRequests, 0, 'Opening overview must not request camera permission')
 await click(view, '실시간 보기')
 await click(view, '카메라 녹화')
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('연결 중'))
 const activeTrack = await allowTestCamera()
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
 assert.ok(overviewCardText('현재 카메라 상태').includes(activeTrack.label))
 await click(view, '고객 피드백')
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
 assert.equal(cameraOpenRequests, 1, 'Navigation must reuse the existing camera stream')
 await act(async () => {
@@ -1750,14 +1750,14 @@ assert.ok(overviewCardText('현재 카메라 상태').includes('연결이 끊겼
 await click(view, '실시간 보기')
 await click(view, '카메라 녹화')
 await act(async () => denyCamera(new DOMException('Denied', 'NotAllowedError')))
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('카메라 권한이 거부'))
 await click(view, '실시간 보기')
 await click(view, '카메라 녹화')
 await allowTestCamera()
 slowCameraStop = true
 await click(view, '녹화 중지')
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA OFF'))
 assert.equal(cameraTracks.at(-1).readyState, 'ended')
 await act(async () => completeCameraStop(Response.json({ ...cameraRun, status: 'stopped' })))
@@ -1765,7 +1765,7 @@ slowCameraStop = false
 await click(view, '실시간 보기')
 await click(view, '카메라 녹화')
 await allowTestCamera()
-await click(view, '운영현황')
+await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
 await click(view, '로그아웃')
 assert.ok(cameraTracks.every((track) => track.readyState === 'ended'))
