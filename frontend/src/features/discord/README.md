@@ -27,6 +27,7 @@ npm run build
 ```
 
 기존 package.json의 scripts는 수정하지 않았으므로 신규 테스트는 위 명령으로 별도 실행합니다.
+현재 Windows에서는 `discord.test.mjs`의 URL 경로 변환 문제로 실행이 실패할 수 있습니다. 테스트 코드의 별도 수정이 필요하며 실제 로그인 기능 오류를 뜻하지는 않습니다.
 `preview.html`/`preview.jsx`는 가짜 API를 쓰는 컴포넌트 검증 화면입니다. 실제 로그인·DM 발송을 하지 않습니다.
 Vite 개발 서버에서 `/src/features/discord/preview.html`로 열면 미연결/연결됨/DM 차단/조회 실패/유일한 로그인 수단 상태를 확인할 수 있습니다.
 실제 App 빌드에는 import되지 않습니다.
