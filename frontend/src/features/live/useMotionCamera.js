@@ -54,50 +54,60 @@ export function useMotionCamera(request) {
     }
   }
 
-  async function start() {
-    if (!request || sessionRef.current) return
-    setPhase('starting')
+  // [UI-CAM04] 기능·역할: 미리보기·녹화 시작과 전환. 수행 이유: 미리보기에서는 등록·실행 API를 호출하지 않고 녹화 시작 시 기존 연결을 이어 씁니다.
+  async function activate(previewOnly) {
+    const existing = sessionRef.current
+    if (!request || (existing && (previewOnly || phase !== 'preview'))) return
+    setPhase(previewOnly ? 'preview-starting' : 'starting')
     setRun(null)
     setError('')
     setStatusError('')
     const send = (...args) => latestRequest.current(...args)
-    const session = createCameraSession({
-      video: videoRef.current,
-      request: send,
-      // [UI-CAM01] 기능·역할: 카메라 트랙 상태 공유. 수행 이유: 운영현황에서도 같은 세션을 사용하고 중복 카메라 연결을 만들지 않습니다.
-      onCameraStateChange: (next) => {
-        if (mounted.current && sessionRef.current === session) setCameraState(next)
-      },
-      prepare: async (stream, signal) => {
-        if (mounted.current && sessionRef.current === session) {
-          setDevice({ label: stream.getVideoTracks()[0].label || '기본 웹캠' })
-        }
-        const camera = await registerBrowserCamera(send, stream, signal)
-        return { camera_id: camera.id }
-      },
-      onStarted: (next) => {
-        if (mounted.current && sessionRef.current === session) {
-          setRun(next)
-          if (isTerminal(next)) {
-            session.close()
-            sessionRef.current = null
-            setDevice(null)
-            setPhase('idle')
-            if (next.status === 'failed')
-              setError(next.error_message || '감지 실행이 실패했습니다.')
-          } else setPhase('recording')
-        }
-      },
-      onError: (cause) => {
-        if (mounted.current && sessionRef.current === session) {
-          setError(cause.message)
-          void stop()
-        }
-      },
-    })
+    const session =
+      existing ||
+      createCameraSession({
+        video: videoRef.current,
+        request: send,
+        // [UI-CAM01] 기능·역할: 카메라 트랙 상태 공유. 수행 이유: 운영현황에서도 같은 세션을 사용하고 중복 카메라 연결을 만들지 않습니다.
+        onCameraStateChange: (next) => {
+          if (mounted.current && sessionRef.current === session) setCameraState(next)
+        },
+        prepare: async (stream, signal) => {
+          if (mounted.current && sessionRef.current === session) {
+            setDevice({ label: stream.getVideoTracks()[0].label || '기본 웹캠' })
+          }
+          const camera = await registerBrowserCamera(send, stream, signal)
+          return { camera_id: camera.id }
+        },
+        onStarted: (next) => {
+          if (mounted.current && sessionRef.current === session) {
+            setRun(next)
+            if (isTerminal(next)) {
+              session.close()
+              sessionRef.current = null
+              setDevice(null)
+              setPhase('idle')
+              if (next.status === 'failed')
+                setError(next.error_message || '감지 실행이 실패했습니다.')
+            } else setPhase('recording')
+          }
+        },
+        onError: (cause) => {
+          if (mounted.current && sessionRef.current === session) {
+            setError(cause.message)
+            void stop()
+          }
+        },
+      })
     sessionRef.current = session
     try {
-      await session.start()
+      if (previewOnly) {
+        const stream = await session.preview()
+        if (mounted.current && sessionRef.current === session && !session.stopped) {
+          setDevice({ label: stream.getVideoTracks()[0].label || '기본 웹캠' })
+          setPhase('preview')
+        }
+      } else await session.start()
     } catch (cause) {
       if (mounted.current && sessionRef.current === session) {
         setError(cause.message)
@@ -152,10 +162,13 @@ export function useMotionCamera(request) {
     videoRef,
     device,
     cameraState,
-    start,
+    start: () => activate(false),
+    startPreview: () => activate(true),
     stop,
     run,
     starting: phase === 'starting',
+    previewStarting: phase === 'preview-starting',
+    previewing: phase === 'preview',
     stopping: phase === 'stopping',
     active: phase === 'recording',
     error: error || statusError,

@@ -58,6 +58,9 @@ export function createCameraSession({
     stopped = false,
     runRequest,
     stopRequest,
+    opening,
+    previewRequest,
+    startRequest,
     timer,
     wake
 
@@ -74,7 +77,7 @@ export function createCameraSession({
   }
 
   function trackEnded() {
-    fail(new Error('카메라 연결이 끊겼습니다. 카메라 녹화를 다시 시작해 주세요.'))
+    fail(new Error('카메라 연결이 끊겼습니다. 미리보기 또는 녹화를 다시 시작해 주세요.'))
   }
 
   function close() {
@@ -107,22 +110,27 @@ export function createCameraSession({
     reportCamera('error', error.message)
   }
 
-  async function start() {
+  // [UI-CAM04] 기능·역할: 로컬 미리보기와 서버 녹화 분리. 수행 이유: 미리보기에서는 카메라 연결만 열고 녹화 전환 시 같은 스트림과 트랙 감시를 재사용합니다.
+  async function openCamera() {
+    reportCamera('preparing')
+    if (!stream) stream = await openDefaultCamera(video, { signal: controller.signal })
+    if (stopped) return
+    if (!video.videoWidth || !video.videoHeight)
+      throw new Error('카메라에서 영상을 받지 못했습니다.')
+    const track = stream.getVideoTracks()[0]
+    if (!track || track.readyState !== 'live') throw new Error('카메라 연결이 끊겼습니다.')
+    track.addEventListener('ended', trackEnded, { once: true })
+    track.addEventListener('mute', updateTrackStatus)
+    track.addEventListener('unmute', updateTrackStatus)
+    updateTrackStatus()
+  }
+
+  async function activate(recording) {
     try {
-      reportCamera('preparing')
-      if (!stream) stream = await openDefaultCamera(video, { signal: controller.signal })
-      if (stopped) {
-        await stop()
-        return null
-      }
-      if (!video.videoWidth || !video.videoHeight)
-        throw new Error('카메라에서 영상을 받지 못했습니다.')
-      const track = stream.getVideoTracks()[0]
-      if (!track || track.readyState !== 'live') throw new Error('카메라 연결이 끊겼습니다.')
-      track.addEventListener('ended', trackEnded, { once: true })
-      track.addEventListener('mute', updateTrackStatus)
-      track.addEventListener('unmute', updateTrackStatus)
-      updateTrackStatus()
+      opening ??= openCamera()
+      await opening
+      if (stopped) return null
+      if (!recording) return stream
       const canvas = document.createElement('canvas')
       canvas.width = video.videoWidth
       canvas.height = video.videoHeight
@@ -180,7 +188,8 @@ export function createCameraSession({
     }
   }
   return {
-    start,
+    preview: () => (previewRequest ??= activate(false)),
+    start: () => (startRequest ??= activate(true)),
     stop,
     close,
     get run() {

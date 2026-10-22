@@ -376,7 +376,7 @@ let view = await login()
 assert.ok(screen(view).includes('실시간 보기'))
 assert.ok(screen(view).includes('회원'))
 assert.equal(view.root.findAllByProps({ 'aria-label': '나의 프로필로 이동' }).length, 1)
-assert.ok(screen(view).includes('녹화 버튼을 눌러 시작하세요.'))
+assert.ok(screen(view).includes('미리보기 또는 녹화 버튼을 눌러 시작하세요.'))
 assert.ok(screen(view).includes('최근 움직임'))
 await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
@@ -2201,6 +2201,70 @@ await click(view, '로그아웃')
 assert.ok(cameraTracks.every((track) => track.readyState === 'ended'))
 assert.equal(view.root.findAllByProps({ className: 'user-overview' }).length, 0)
 await unmount(view)
+// [UI-CAM04] 기능·역할: 사용자·관리자 미리보기 화면 검사. 수행 이유: 서버 전송 없는 미리보기, 상태 공유, 녹화 전환, 취소·권한 오류·로그아웃 정리를 확인합니다.
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  overviewCameras = [{ id: overviewCameraId, name: '현재 브라우저 웹캠' }]
+  overrides['POST /api/motion/cameras'] = () => Response.json(overviewCameras[0])
+  overrides['POST /api/motion/runs'] = () => Response.json(cameraRun)
+  overrides[`GET /api/motion/runs/${cameraRun.id}`] = () => Response.json(cameraRun)
+  overrides[`POST /api/motion/runs/${cameraRun.id}/frames`] = () =>
+    Response.json({ accepted: true })
+  overrides[`POST /api/motion/runs/${cameraRun.id}/stop`] = () =>
+    Response.json({ ...cameraRun, status: 'stopped' })
+  await click(view, '실시간 보기')
+  const motionWrites = () =>
+    calls.filter((call) => call.path.startsWith('/api/motion/') && call.method !== 'GET')
+  await click(view, '미리보기 켜기')
+  assert.equal(findButton(view, '카메라 녹화').props.disabled, true)
+  const localTrack = await allowTestCamera()
+  assert.ok(text(view.root.findByProps({ className: 'camera-live' })).includes('미리보기 중'))
+  assert.equal(motionWrites().length, 0)
+  const opensBeforeNavigation = cameraOpenRequests
+  await click(view, role === 'admin' ? '운영현황' : '내 대시보드')
+  if (role === 'user') assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+  assert.equal(localTrack.readyState, 'live')
+  await click(view, '실시간 보기')
+  assert.equal(cameraOpenRequests, opensBeforeNavigation)
+  await click(view, '미리보기 끄기')
+  assert.equal(localTrack.readyState, 'ended')
+  assert.equal(motionWrites().length, 0)
+
+  await click(view, '미리보기 켜기')
+  const recordingTrack = await allowTestCamera()
+  const opensBeforeRecording = cameraOpenRequests
+  await click(view, '카메라 녹화')
+  assert.equal(cameraOpenRequests, opensBeforeRecording)
+  assert.ok(motionWrites().some((call) => call.path === '/api/motion/runs'))
+  assert.ok(motionWrites().some((call) => call.path.endsWith('/frames')))
+  assert.ok(text(view.root.findByProps({ className: 'camera-live' })).includes('녹화 중'))
+  assert.equal(findButton(view, '미리보기 켜기').props.disabled, true)
+  await click(view, '녹화 중지')
+  assert.equal(recordingTrack.readyState, 'ended')
+
+  await click(view, '미리보기 켜기')
+  await click(view, '미리보기 준비 취소')
+  const cancelledTrack = await allowTestCamera()
+  assert.equal(cancelledTrack.readyState, 'ended')
+  assert.equal(findButton(view, '미리보기 켜기').props['aria-pressed'], false)
+  await click(view, '미리보기 켜기')
+  await act(async () => denyCamera(new DOMException('Denied', 'NotAllowedError')))
+  assert.ok(screen(view).includes('카메라 권한이 거부'))
+  await click(view, '미리보기 켜기')
+  const disconnectedTrack = await allowTestCamera()
+  await act(async () => {
+    disconnectedTrack.readyState = 'ended'
+    disconnectedTrack.dispatchEvent(new Event('ended'))
+  })
+  assert.ok(screen(view).includes('카메라 연결이 끊겼'))
+  await click(view, '미리보기 켜기')
+  const logoutTrack = await allowTestCamera()
+  const writesBeforeLogout = motionWrites().length
+  await click(view, '로그아웃')
+  assert.equal(logoutTrack.readyState, 'ended')
+  assert.equal(motionWrites().length, writesBeforeLogout)
+  await unmount(view)
+}
 if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator)
 else delete globalThis.navigator
 if (savedCreateElement) document.createElement = savedCreateElement
@@ -2363,6 +2427,22 @@ await act(async () =>
 for (const question of previewQuestions) assert.ok(screen(view).includes(question.question))
 for (const item of previewItems)
   assert.ok(screen(view).includes(item.summary), 'Event details must retain every answer')
+await act(async () => view.root.findByProps({ 'aria-label': '창 닫기' }).props.onClick())
+await click(view, '모니터링현황')
+// [UI-EVT01] 기능·역할: 정상·실패 혼합 목록의 표 구조 검사. 수행 이유: 분석 결과 셀에 카드용 grid 클래스가 다시 적용되지 않고 상세 버튼을 포함한 세 열이 유지되는지 확인합니다.
+const monitoringRows = view.root
+  .findByProps({ className: 'dashboard-panel table-panel events-panel' })
+  .findByType('tbody')
+  .findAllByType('tr')
+assert.equal(monitoringRows.length, 4)
+for (const row of monitoringRows) {
+  const cells = row.findAllByType('td')
+  assert.equal(cells.length, 3)
+  assert.ok(cells.every((cell) => !cell.props.className?.split(' ').includes('event-summary')))
+  assert.equal(cells[2].findByType('button').props['aria-haspopup'], 'dialog')
+}
+assert.ok(text(monitoringRows[3]).includes('분석 실패'))
+assert.ok(text(monitoringRows[0]).includes(previewItems[0].summary))
 await unmount(view)
 console.log(
   'PASS one preview per event, verdict counts and summary priority, failed state and full question/answer details',

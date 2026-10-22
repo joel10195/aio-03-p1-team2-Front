@@ -180,7 +180,8 @@
   white-space: normal;
   line-height: 1.6;
 }
-.workspace .events-panel .event-summary {
+/* [UI-EVT01] 기능·역할: 모니터링 표 셀의 전용 스타일. 수행 이유: 실패·대기·정상 결과 모두 table-cell 배치를 유지하고 긴 분석 내용만 줄바꿈합니다. */
+.workspace .events-panel .event-analysis-cell {
   white-space: normal;
   overflow-wrap: anywhere;
 }
