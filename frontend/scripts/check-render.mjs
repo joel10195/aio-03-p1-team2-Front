@@ -368,7 +368,7 @@ let view = await login()
 assert.ok(screen(view).includes('실시간 보기'))
 assert.ok(screen(view).includes('회원'))
 assert.equal(view.root.findAllByProps({ 'aria-label': '나의 프로필로 이동' }).length, 1)
-assert.ok(screen(view).includes('녹화 버튼을 눌러 시작하세요.'))
+assert.ok(screen(view).includes('미리보기 또는 녹화 버튼을 눌러 시작하세요.'))
 assert.ok(screen(view).includes('최근 움직임'))
 await click(view, '알림')
 assert.ok(screen(view).includes('기존 알림'))
@@ -2049,12 +2049,76 @@ await click(view, '로그아웃')
 assert.ok(cameraTracks.every((track) => track.readyState === 'ended'))
 assert.equal(view.root.findAllByProps({ className: 'user-overview' }).length, 0)
 await unmount(view)
+// [UI-CAM04] 기능·역할: 사용자·관리자 미리보기 화면 검사. 수행 이유: 서버 전송 없는 미리보기, 상태 공유, 녹화 전환, 취소·권한 오류·로그아웃 정리를 확인합니다.
+for (const role of ['user', 'admin']) {
+  view = await login(role)
+  overviewCameras = [{ id: overviewCameraId, name: '현재 브라우저 웹캠' }]
+  overrides['POST /api/motion/cameras'] = () => Response.json(overviewCameras[0])
+  overrides['POST /api/motion/runs'] = () => Response.json(cameraRun)
+  overrides[`GET /api/motion/runs/${cameraRun.id}`] = () => Response.json(cameraRun)
+  overrides[`POST /api/motion/runs/${cameraRun.id}/frames`] = () =>
+    Response.json({ accepted: true })
+  overrides[`POST /api/motion/runs/${cameraRun.id}/stop`] = () =>
+    Response.json({ ...cameraRun, status: 'stopped' })
+  await click(view, '실시간 보기')
+  const motionWrites = () =>
+    calls.filter((call) => call.path.startsWith('/api/motion/') && call.method !== 'GET')
+  await click(view, '미리보기 켜기')
+  assert.equal(findButton(view, '카메라 녹화').props.disabled, true)
+  const localTrack = await allowTestCamera()
+  assert.ok(text(view.root.findByProps({ className: 'camera-live' })).includes('미리보기 중'))
+  assert.equal(motionWrites().length, 0)
+  const opensBeforeNavigation = cameraOpenRequests
+  await click(view, role === 'admin' ? '운영현황' : '내 대시보드')
+  if (role === 'user') assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+  assert.equal(localTrack.readyState, 'live')
+  await click(view, '실시간 보기')
+  assert.equal(cameraOpenRequests, opensBeforeNavigation)
+  await click(view, '미리보기 끄기')
+  assert.equal(localTrack.readyState, 'ended')
+  assert.equal(motionWrites().length, 0)
+
+  await click(view, '미리보기 켜기')
+  const recordingTrack = await allowTestCamera()
+  const opensBeforeRecording = cameraOpenRequests
+  await click(view, '카메라 녹화')
+  assert.equal(cameraOpenRequests, opensBeforeRecording)
+  assert.ok(motionWrites().some((call) => call.path === '/api/motion/runs'))
+  assert.ok(motionWrites().some((call) => call.path.endsWith('/frames')))
+  assert.ok(text(view.root.findByProps({ className: 'camera-live' })).includes('녹화 중'))
+  assert.equal(findButton(view, '미리보기 켜기').props.disabled, true)
+  await click(view, '녹화 중지')
+  assert.equal(recordingTrack.readyState, 'ended')
+
+  await click(view, '미리보기 켜기')
+  await click(view, '미리보기 준비 취소')
+  const cancelledTrack = await allowTestCamera()
+  assert.equal(cancelledTrack.readyState, 'ended')
+  assert.equal(findButton(view, '미리보기 켜기').props['aria-pressed'], false)
+  await click(view, '미리보기 켜기')
+  await act(async () => denyCamera(new DOMException('Denied', 'NotAllowedError')))
+  assert.ok(screen(view).includes('카메라 권한이 거부'))
+  await click(view, '미리보기 켜기')
+  const disconnectedTrack = await allowTestCamera()
+  await act(async () => {
+    disconnectedTrack.readyState = 'ended'
+    disconnectedTrack.dispatchEvent(new Event('ended'))
+  })
+  assert.ok(screen(view).includes('카메라 연결이 끊겼'))
+  await click(view, '미리보기 켜기')
+  const logoutTrack = await allowTestCamera()
+  const writesBeforeLogout = motionWrites().length
+  await click(view, '로그아웃')
+  assert.equal(logoutTrack.readyState, 'ended')
+  assert.equal(motionWrites().length, writesBeforeLogout)
+  await unmount(view)
+}
 if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator)
 else delete globalThis.navigator
 if (savedCreateElement) document.createElement = savedCreateElement
 else delete document.createElement
 console.log(
-  'PASS shared camera ON/OFF, permission, track mute/recovery/disconnect, navigation, immediate stop and logout cleanup',
+  'PASS user/admin local preview without upload, shared stream recording, camera ON/OFF, permission, cancellation, disconnect, navigation and logout cleanup',
 )
 
 const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(

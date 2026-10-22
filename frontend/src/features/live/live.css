@@ -1,6 +1,7 @@
 /* 실시간 보기: 카메라 영상과 최근 움직임 목록 */
 .workspace .live-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 10px;
@@ -84,6 +85,10 @@
 }
 .workspace .camera-live .dot {
   background: #ef5b51;
+}
+/* [UI-CAM04] 기능·역할: 미리보기 상태 시각 구분. 수행 이유: 녹화의 붉은 표시와 구분해 현재 화면 확인만 하고 있음을 알립니다. */
+.workspace .camera-live[data-preview='true'] .dot {
+  background: #78c69d;
 }
 .workspace .event-list {
   padding: 0 14px;
