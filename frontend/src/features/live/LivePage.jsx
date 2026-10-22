@@ -60,6 +60,21 @@ export default function LivePage({ request = null, camera, visible = true, onSel
         >
           분석 설정
         </button>
+        {/* [UI-CAM04] 기능·역할: 로컬 미리보기 전용 버튼. 수행 이유: 녹화와 구분해 화면만 확인하고 준비 중 취소·카메라 종료를 지원합니다. */}
+        <button
+          className="button"
+          type="button"
+          aria-pressed={camera.previewing}
+          aria-busy={camera.previewStarting}
+          disabled={!request || camera.active || camera.starting || camera.stopping}
+          onClick={camera.previewing || camera.previewStarting ? camera.stop : camera.startPreview}
+        >
+          {camera.previewStarting
+            ? '미리보기 준비 취소'
+            : camera.previewing
+              ? '미리보기 끄기'
+              : '미리보기 켜기'}
+        </button>
         {(camera.starting || camera.stopping) && (
           <span className="muted" role="status">
             {camera.stopping ? '종료 중…' : '준비 중…'}
@@ -88,7 +103,7 @@ export default function LivePage({ request = null, camera, visible = true, onSel
           }
           aria-busy={camera.starting || camera.stopping}
           data-recording={camera.active}
-          disabled={!request || camera.stopping}
+          disabled={!request || camera.stopping || camera.previewStarting}
           onClick={camera.active || camera.starting ? camera.stop : camera.start}
         >
           <span aria-hidden="true" />
@@ -114,15 +129,15 @@ export default function LivePage({ request = null, camera, visible = true, onSel
               <div className="camera-placeholder">
                 {camera.stopping
                   ? '카메라를 껐습니다. 서버 정리 중…'
-                  : camera.starting
+                  : camera.starting || camera.previewStarting
                     ? '카메라를 준비하고 있습니다. 버튼을 다시 누르면 취소됩니다.'
-                    : '녹화 버튼을 눌러 시작하세요.'}
+                    : '미리보기 또는 녹화 버튼을 눌러 시작하세요.'}
               </div>
             )}
             {camera.device && (
-              <span className="camera-live">
+              <span className="camera-live" data-preview={camera.previewing} role="status">
                 <i className="dot" aria-hidden="true" />
-                LIVE
+                {camera.active ? '녹화 중' : camera.starting ? '녹화 준비 중' : '미리보기 중'}
               </span>
             )}
           </div>

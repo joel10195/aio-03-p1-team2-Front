@@ -63,6 +63,100 @@ test('카메라 등록은 장치 선택 없이 브라우저 기본 웹캠을 연
   assert.equal(media.video.srcObject, media.stream)
 })
 
+// [UI-CAM04] 기능·역할: 미리보기의 로컬 동작·녹화 전환 검사. 수행 이유: 미리보기에서는 전송하지 않고 녹화 전환 시 한 번 연 카메라만 사용하는지 검증합니다.
+test('미리보기는 서버 등록·실행·프레임 생성 없이 카메라만 열고 종료한다', async () => {
+  const media = setup()
+  document.createElement = () => assert.fail('미리보기에서 프레임을 만들면 안 됩니다.')
+  const states = []
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => assert.fail('미리보기에서 서버를 호출하면 안 됩니다.'),
+    prepare: async () => assert.fail('미리보기에서 카메라를 등록하면 안 됩니다.'),
+    onStarted: () => assert.fail('미리보기에서 실행을 시작하면 안 됩니다.'),
+    onError: (error) => assert.fail(error.message),
+    onCameraStateChange: (next) => states.push(next.status),
+  })
+  assert.equal(await session.preview(), media.stream)
+  assert.equal(media.video.srcObject, media.stream)
+  assert.equal(session.run, undefined)
+  media.track.muted = true
+  media.track.dispatchEvent(new Event('mute'))
+  assert.equal(states.at(-1), 'error')
+  media.track.muted = false
+  media.track.dispatchEvent(new Event('unmute'))
+  assert.equal(states.at(-1), 'on')
+  await session.stop()
+  assert.equal(media.video.srcObject, null)
+  assert.equal(media.stops, 1)
+  assert.equal(states.at(-1), 'off')
+})
+
+test('미리보기에서 녹화로 전환해도 웹캠·등록·실행은 한 번만 시작한다', async () => {
+  let opens = 0,
+    registrations = 0,
+    starts = 0
+  const media = setup(async () => {
+    opens++
+    return media.stream
+  })
+  const paths = []
+  const session = createCameraSession({
+    video: media.video,
+    request: async (path) => {
+      paths.push(path)
+      return path === '/api/motion/runs' ? { id: 'preview-run' } : {}
+    },
+    prepare: async () => {
+      registrations++
+      return { camera_id: 'camera' }
+    },
+    onStarted: () => starts++,
+    onError: (error) => assert.fail(error.message),
+  })
+  await Promise.all([session.preview(), session.preview()])
+  assert.equal(paths.length, 0)
+  assert.equal(registrations, 0)
+  await Promise.all([session.start(), session.start()])
+  assert.equal(opens, 1)
+  assert.equal(registrations, 1)
+  assert.equal(starts, 1)
+  assert.equal(paths.filter((path) => path === '/api/motion/runs').length, 1)
+  assert.ok(paths.some((path) => path.endsWith('/frames')))
+  await session.stop()
+  assert.equal(media.video.srcObject, null)
+  assert.equal(paths.filter((path) => path.endsWith('/stop')).length, 1)
+})
+
+test('미리보기에서 녹화로 전환 중 등록에 실패하면 카메라를 정리한다', async () => {
+  const media = setup()
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => assert.fail('등록 실패 후 실행을 만들면 안 됩니다.'),
+    prepare: async () => {
+      throw new Error('카메라 등록 실패')
+    },
+  })
+  await session.preview()
+  await assert.rejects(session.start(), /카메라 등록 실패/)
+  assert.equal(media.track.readyState, 'ended')
+  assert.equal(media.video.srcObject, null)
+})
+
+test('미리보기 준비 중 취소하면 늦게 허용된 카메라도 해제한다', async () => {
+  const permission = deferred()
+  const media = setup(() => permission.promise)
+  const session = createCameraSession({
+    video: media.video,
+    request: async () => assert.fail('취소한 미리보기에서 서버를 호출하면 안 됩니다.'),
+  })
+  const opening = session.preview()
+  await session.stop()
+  permission.resolve(media.stream)
+  assert.equal(await opening, null)
+  assert.equal(media.track.readyState, 'ended')
+  assert.equal(media.video.srcObject, null)
+})
+
 test('중지하면 등록된 웹캠도 해제하고 서버 실행을 종료한다', async () => {
   const media = setup(() => assert.fail('이미 열린 웹캠을 다시 요청하면 안 됩니다.'))
   media.video.srcObject = media.stream
