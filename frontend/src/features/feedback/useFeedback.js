@@ -50,7 +50,23 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId }) 
   const isAdmin = user?.role === 'admin'
 
   useEffect(() => {
-    if (!isAdmin || targetFeedbackId == null) return
+    if (targetFeedbackId == null) return
+    // [UI-EVT03] 기능·역할: 일반 사용자 피드백 번호 링크 연결. 수행 이유: 선택한 번호의 본인 피드백만 기존 API로 조회하고 관리자 처리 기능을 제공하지 않습니다.
+    if (!isAdmin) {
+      const id = String(targetFeedbackId)
+      setAdminView(false)
+      setKind('')
+      setStatus('')
+      setOffset(0)
+      setSearchField('id')
+      setQuery(id)
+      setSearch({ q: '', feedbackId: id })
+      setSearchError('')
+      setActionError('')
+      setMessage('')
+      setEditor(null)
+      return
+    }
     const controller = new AbortController()
     setTargetLoading(true)
     setActionError('')
@@ -85,7 +101,7 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId }) 
       })
 
     return () => controller.abort()
-  }, [api, isAdmin, targetFeedbackId, onUnauthorized])
+  }, [api, isAdmin, targetFeedbackId, onUnauthorized, pageRevision])
 
   useEffect(() => {
     const controller = new AbortController()

@@ -73,6 +73,15 @@ export default function FeedbackPage({
         {message}
       </p>
       {feedback.targetLoading && <p role="status">선택한 피드백을 불러오고 있어요…</p>}
+      {/* [UI-EVT03] 기능·역할: 번호로 이동한 피드백의 조회 불가 안내. 수행 이유: 삭제되었거나 본인 범위 밖인 건을 다른 피드백으로 대체해 표시하지 않습니다. */}
+      {!isAdmin &&
+        targetFeedbackId != null &&
+        feedback.search.feedbackId === String(targetFeedbackId) &&
+        !loading &&
+        !listError &&
+        page.total === 0 && (
+          <p role="status">선택한 피드백은 삭제되었거나 더 이상 조회할 수 없어요.</p>
+        )}
       {actionError && editor?.type !== 'process' && (
         <p className="form-error alert-box" role="alert">
           {actionError}

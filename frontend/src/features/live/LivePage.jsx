@@ -158,8 +158,9 @@ export default function LivePage({ request = null, camera, visible = true, onSel
                 className="event motion-event"
                 type="button"
                 key={item.id}
-                onClick={() => onSelectEvent?.(item.id)}
+                onClick={() => onSelectEvent?.(item.id, item.detected_at)}
               >
+                {/* [UI-EVT02] 기능·역할: 최근 사건의 피드백 문맥 전달. 수행 이유: 상세 창에서 감지 시각을 실제 기록과 일치시킵니다. */}
                 <AnalysisSummary
                   result={item.result}
                   status={item.analysis_status}

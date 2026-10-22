@@ -1651,6 +1651,7 @@ await click(view, '다른 사용자의 거실 기록 보기')
 assert.ok(screen(view).includes(adminResult.items[0].summary))
 await click(view, `${adminEventId} 사건 상세 보기`)
 assert.ok(screen(view).includes(adminQuestions[0].question))
+assert.equal(view.root.findAllByProps({ 'aria-label': '사건 평가·피드백' }).length, 0)
 assert.ok(
   view.root
     .findAllByType('img')
@@ -2189,6 +2190,295 @@ assert.ok(text(monitoringRows[0]).includes(previewItems[0].summary))
 await unmount(view)
 console.log(
   'PASS one preview per event, verdict counts and summary priority, failed state and full question/answer details',
+)
+
+// [UI-EVT02] 기능·역할: 사건 상세의 본인 피드백 등록 검사. 수행 이유: 사건 문맥·입력 제한·초안 보존·중복 전송 방지·실패 복구와 기존 고객 피드백 연결을 확인합니다.
+async function submitEventFeedback(view) {
+  await act(async () => {
+    void view.root
+      .findByProps({ id: 'event-feedback-form' })
+      .props.onSubmit({ preventDefault() {} })
+  })
+}
+for (const role of ['user', 'admin']) {
+  view = await login(role, previewEvents)
+  const openRecordedEvent = async (index = 0) => {
+    await click(view, role === 'user' ? '모니터링현황' : '실시간 보기')
+    await act(async () => {
+      const button =
+        role === 'user'
+          ? view.root
+              .findByProps({ className: 'dashboard-panel table-panel events-panel' })
+              .findByType('tbody')
+              .findAllByType('tr')
+              [index].findByType('button')
+          : view.root.findAllByProps({ className: 'event motion-event' })[index]
+      button.props.onClick()
+    })
+  }
+  const eventFeedbackPosts = () =>
+    calls.filter((call) => call.path === '/api/feedback' && call.method === 'POST')
+  await openRecordedEvent()
+  await click(view, '이 사건 평가·피드백')
+  assert.equal(view.root.findAllByType('dialog').length, 1)
+  await submitEventFeedback(view)
+  assert.equal(eventFeedbackPosts().length, 0)
+  await change(view, { id: 'event-feedback-kind' }, 'false_positive')
+  await change(view, { id: 'event-feedback-content' }, '   ')
+  await submitEventFeedback(view)
+  assert.equal(eventFeedbackPosts().length, 0)
+  await change(view, { id: 'event-feedback-content' }, '작성 중인 사건 의견')
+  await click(view, '접기')
+  await click(view, '이 사건 평가·피드백')
+  assert.equal(
+    view.root.findByProps({ id: 'event-feedback-content' }).props.value,
+    '작성 중인 사건 의견',
+  )
+  await click(view, '창 닫기')
+  await openRecordedEvent(1)
+  await click(view, '이 사건 평가·피드백')
+  assert.equal(view.root.findByProps({ id: 'event-feedback-content' }).props.value, '')
+  await click(view, '창 닫기')
+  await openRecordedEvent()
+  await click(view, '이 사건 평가·피드백')
+  assert.equal(
+    view.root.findByProps({ id: 'event-feedback-content' }).props.value,
+    '작성 중인 사건 의견',
+  )
+  const limit = view.root.findByProps({ id: 'event-feedback-content' }).props.maxLength
+  await change(view, { id: 'event-feedback-content' }, 'x'.repeat(limit + 1))
+  await submitEventFeedback(view)
+  assert.equal(eventFeedbackPosts().length, 0)
+  assert.ok(screen(view).includes(`내용은 ${limit}자 이내`))
+  await change(view, { id: 'event-feedback-content' }, 'x'.repeat(limit))
+  overrides['POST /api/feedback'] = () =>
+    Response.json({ detail: '사건 피드백 저장 실패' }, { status: 503 })
+  await submitEventFeedback(view)
+  assert.ok(screen(view).includes('사건 피드백 저장 실패'))
+  assert.equal(view.root.findByProps({ id: 'event-feedback-content' }).props.value.length, limit)
+  let completeEventFeedback
+  overrides['POST /api/feedback'] = () =>
+    new Promise((resolve) => {
+      completeEventFeedback = resolve
+    })
+  const beforeDoubleSubmit = eventFeedbackPosts().length
+  await act(async () => {
+    const form = view.root.findByProps({ id: 'event-feedback-form' })
+    void form.props.onSubmit({ preventDefault() {} })
+    void form.props.onSubmit({ preventDefault() {} })
+  })
+  assert.equal(eventFeedbackPosts().length, beforeDoubleSubmit + 1)
+  assert.equal(
+    view.root.findByProps({ id: 'event-feedback-form' }).findByType('fieldset').props.disabled,
+    true,
+  )
+  assert.equal(findButton(view, '로그아웃').props.disabled, true)
+  await click(view, '창 닫기')
+  assert.equal(view.root.findAllByType('dialog').length, 1)
+  let prevented = false
+  await act(async () =>
+    view.root.findByType('dialog').props.onCancel({
+      preventDefault() {
+        prevented = true
+      },
+    }),
+  )
+  assert.equal(prevented, true)
+  const savedBody = JSON.parse(eventFeedbackPosts().at(-1).options.body)
+  assert.deepEqual(Object.keys(savedBody).sort(), ['content', 'kind', 'title'])
+  assert.equal(savedBody.content.length, 1000)
+  assert.ok(savedBody.content.includes(`이벤트 ID: ${previewEvents[0].id}`))
+  const expectedTime = new Intl.DateTimeFormat('ko-KR', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+    timeZone: 'Asia/Seoul',
+  }).format(new Date(previewEvents[0].detected_at))
+  assert.ok(savedBody.content.includes(`감지 시각: ${expectedTime} (KST)`))
+  assert.ok(savedBody.title.length <= 100)
+  const savedEventFeedback = { ...firstFeedback, id: 70, ...savedBody }
+  feedback.push(savedEventFeedback)
+  await act(async () => completeEventFeedback(Response.json(savedEventFeedback, { status: 201 })))
+  assert.ok(screen(view).includes('피드백 #70을 등록했습니다.'))
+  assert.equal(view.root.findAllByType('dialog').length, 1)
+  let nextFeedbackId = 71
+  overrides['POST /api/feedback'] = (options) => {
+    const item = { ...firstFeedback, id: nextFeedbackId++, ...JSON.parse(options.body) }
+    feedback.push(item)
+    return Response.json(item, { status: 201 })
+  }
+  for (const kind of ['false_negative', 'accurate', 'suggestion']) {
+    await click(view, '이 사건 평가·피드백')
+    assert.equal(view.root.findByProps({ id: 'event-feedback-content' }).props.value, '')
+    await change(view, { id: 'event-feedback-kind' }, kind)
+    await change(view, { id: 'event-feedback-content' }, `해당 사건의 ${kind} 의견`)
+    await submitEventFeedback(view)
+    assert.equal(JSON.parse(eventFeedbackPosts().at(-1).options.body).kind, kind)
+  }
+  await click(view, '창 닫기')
+  await click(view, role === 'admin' ? '고객 피드백 관리' : '고객 피드백')
+  if (role === 'admin') await click(view, '내 피드백')
+  assert.ok(screen(view).includes(`사건 피드백 · ${previewEvents[0].id}`))
+  assert.ok(screen(view).includes('해당 사건의 accurate 의견'))
+  await click(view, '실시간 보기')
+  overrides[`GET /api/motion/events/${previewEvents[3].id}/analysis`] = () =>
+    Response.json({ status: 'failed', error_message: '사건 분석 실패' })
+  await openRecordedEvent(3)
+  assert.ok(screen(view).includes('사건 분석 실패'))
+  await click(view, '이 사건 평가·피드백')
+  await change(view, { id: 'event-feedback-kind' }, 'suggestion')
+  await change(view, { id: 'event-feedback-content' }, '분석 실패에 대한 의견')
+  overrides['POST /api/feedback'] = () => Response.json({ detail: 'Expired' }, { status: 401 })
+  await submitEventFeedback(view)
+  assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+  await unmount(view)
+}
+console.log(
+  'PASS inline event feedback, own scope, event timestamps, all kinds, length boundaries, preserved drafts, failures, duplicate submit/close protection and expiry',
+)
+
+// [UI-EVT03] 기능·역할: 최근 5개 피드백의 서버 조회·번호 이동 검사. 수행 이유: 사건·본인 범위, 등록 직후 갱신, 재접속 유지와 삭제·실패·취소를 검증합니다.
+for (const role of ['user', 'admin']) {
+  view = await login(role, previewEvents)
+  const eventId = previewEvents[0].id
+  feedback = [
+    { ...firstFeedback, id: 900, content: `이벤트 ID: ${previewEvents[1].id}` },
+    { ...firstFeedback, id: 901, user_id: 'other-account', content: `이벤트 ID: ${eventId}` },
+    ...Array.from({ length: 8 }, (_, index) => ({
+      ...firstFeedback,
+      id: 207 - index,
+      title: `기존 사건 의견 ${207 - index}`,
+      content: `[대상 이벤트]\n이벤트 ID: ${eventId}\n\n[사용자 의견]\n의견 ${207 - index}`,
+    })),
+  ]
+  const openHistoryEvent = async (index = 0) => {
+    await click(view, role === 'user' ? '모니터링현황' : '실시간 보기')
+    await act(async () => {
+      const button =
+        role === 'user'
+          ? view.root
+              .findByProps({ className: 'dashboard-panel table-panel events-panel' })
+              .findByType('tbody')
+              .findAllByType('tr')
+              [index].findByType('button')
+          : view.root.findAllByProps({ className: 'event motion-event' })[index]
+      button.props.onClick()
+    })
+  }
+  const historyIds = () =>
+    view.root
+      .findAllByProps({ 'aria-label': '이 사건의 최근 내 피드백' })
+      .flatMap((list) => list.findAllByType('button').map(text))
+  const beforeHistory = calls.length
+  await openHistoryEvent()
+  assert.deepEqual(historyIds(), ['#207', '#206', '#205', '#204', '#203'])
+  const historyRead = calls.slice(beforeHistory).find((call) => call.path === '/api/feedback')
+  assert.equal(historyRead.query.get('limit'), '5')
+  assert.equal(historyRead.query.get('offset'), '0')
+  assert.equal(historyRead.query.get('q'), `이벤트 ID: ${eventId}`)
+  assert.ok(!calls.slice(beforeHistory).some((call) => call.path.startsWith('/api/admin/')))
+
+  if (role === 'user') {
+    await click(view, '창 닫기')
+    overrides['GET /api/feedback'] = () =>
+      Response.json({ detail: '이력 조회 실패 검사' }, { status: 503 })
+    await openHistoryEvent()
+    assert.ok(screen(view).includes('최근 피드백 이력을 불러오지 못했어요.'))
+    assert.ok(!screen(view).includes('이 사건에 남긴 피드백이 없습니다.'))
+    delete overrides['GET /api/feedback']
+    await click(view, '이력 다시 조회')
+    assert.deepEqual(historyIds(), ['#207', '#206', '#205', '#204', '#203'])
+    await click(view, '창 닫기')
+    let pendingHistorySignal, finishHistory
+    overrides['GET /api/feedback'] = (options, url) => {
+      if (url.searchParams.get('q') === `이벤트 ID: ${eventId}`) {
+        pendingHistorySignal = options.signal
+        return new Promise((resolve) => {
+          finishHistory = resolve
+        })
+      }
+      return Response.json({ items: [], total: 0, limit: 5, offset: 0 })
+    }
+    await openHistoryEvent()
+    await click(view, '창 닫기')
+    assert.equal(pendingHistorySignal.aborted, true)
+    await openHistoryEvent(1)
+    await act(async () =>
+      finishHistory(Response.json({ items: [feedback[2]], total: 1, limit: 5, offset: 0 })),
+    )
+    assert.deepEqual(historyIds(), [])
+    assert.ok(screen(view).includes('이 사건에 남긴 피드백이 없습니다.'))
+    await click(view, '창 닫기')
+    delete overrides['GET /api/feedback']
+    await openHistoryEvent()
+  }
+  overrides['POST /api/feedback'] = (options) => {
+    const item = { ...firstFeedback, id: 208, ...JSON.parse(options.body) }
+    feedback.unshift(item)
+    return Response.json(item, { status: 201 })
+  }
+  await click(view, '이 사건 평가·피드백')
+  await change(view, { id: 'event-feedback-kind' }, 'accurate')
+  await change(view, { id: 'event-feedback-content' }, '이번 사건은 정확하게 분석했습니다.')
+  await submitEventFeedback(view)
+  assert.deepEqual(historyIds(), ['#208', '#207', '#206', '#205', '#204'])
+  await click(view, '창 닫기')
+  await unmount(view)
+  view = await mount()
+  await openHistoryEvent()
+  assert.deepEqual(historyIds(), ['#208', '#207', '#206', '#205', '#204'])
+  const beforeLink = calls.length
+  await click(view, '피드백 #207 보기')
+  assert.equal(
+    findButton(view, role === 'user' ? '고객 피드백' : '고객 피드백 관리').props['aria-current'],
+    'page',
+  )
+  if (role === 'user') {
+    assert.equal(feedbackCards(view).length, 1)
+    assert.equal(feedbackCards(view)[0].props['aria-label'], '피드백 #207')
+    assert.equal(view.root.findAllByProps({ id: 'process-status' }).length, 0)
+    assert.ok(
+      calls
+        .slice(beforeLink)
+        .some((call) => call.path === '/api/feedback' && call.query.get('feedback_id') === '207'),
+    )
+    assert.ok(!calls.slice(beforeLink).some((call) => call.path.startsWith('/api/admin/')))
+    // 같은 번호 링크를 다시 눌러도 직전 검색·필터 대신 해당 건을 표시합니다.
+    await searchFeedback(view, '존재하지 않는 검색')
+    notices = [{ ...notices[0], event_id: eventId }]
+    await click(view, '알림')
+    await act(async () =>
+      view.root
+        .findByProps({ className: 'notification-dropdown' })
+        .findAllByType('button')
+        .find((button) => text(button) === '새로고침')
+        .props.onClick(),
+    )
+    await act(async () => view.root.findByProps({ className: 'notification-item' }).props.onClick())
+    await click(view, '피드백 #207 보기')
+    assert.equal(feedbackCards(view).length, 1)
+    assert.equal(feedbackCards(view)[0].props['aria-label'], '피드백 #207')
+  } else {
+    assert.equal(view.root.findByType('dialog').props['aria-label'], '피드백 처리')
+    assert.ok(text(view.root.findByProps({ className: 'processing-copy' })).includes('의견 207'))
+    await click(view, '창 닫기')
+  }
+  if (role === 'user') {
+    // 선택한 사건을 다시 열어 같은 대상 번호로 이동합니다.
+    if (view.root.findAllByType('dialog').length) await click(view, '창 닫기')
+  }
+  await openHistoryEvent()
+  feedback = feedback.filter((item) => item.id !== 207)
+  await click(view, '피드백 #207 보기')
+  assert.ok(
+    screen(view).includes(
+      role === 'user' ? '선택한 피드백은 삭제되었거나' : '이 피드백은 삭제되었거나',
+    ),
+  )
+  if (role === 'user') assert.equal(feedbackCards(view).length, 0)
+  await unmount(view)
+}
+console.log(
+  'PASS latest five event feedback IDs, own scope, immediate refresh, server restoration, linked user/admin views, history errors, stale-read cancellation and deleted targets',
 )
 
 // Actual App composition: both auth methods share pending state, and OAuth uses the existing session boundary.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createApiClient } from '../shared/api/client.js'
 import { API_BASE_URL } from '../shared/api/config.js'
 import { createRequest } from '../shared/api/request.js'
@@ -69,6 +69,9 @@ function AuthenticatedApp({
   const [busy, setBusy] = useState(false)
   const [pageRevision, setPageRevision] = useState(0)
   const [selectedEventId, setSelectedEventId] = useState(initialEventId || null)
+  // [UI-EVT02] 기능·역할: 사건별 피드백 문맥·임시 입력 유지. 수행 이유: 상세 창을 다시 열어도 작성 중인 의견을 보존하고 로그인 종료 시 함께 정리합니다.
+  const [selectedEventTime, setSelectedEventTime] = useState(null)
+  const eventFeedbackDrafts = useRef(new Map())
   // 비전 API는 사진 업로드(FormData)와 증거 사진(blob)을 다루기 때문에 전용 request를 씁니다.
   const visionRequest = useMemo(
     () => createRequest({ baseUrl: API_BASE_URL, token: session.accessToken }),
@@ -86,6 +89,7 @@ function AuthenticatedApp({
 
   function selectNotification(notice) {
     setSelectedEventId(notice.event_id)
+    setSelectedEventTime(notice.detected_at || null)
     void notifications.markRead(notice)
   }
 
@@ -100,8 +104,9 @@ function AuthenticatedApp({
     onNavigate(next)
   }
 
-  function selectEvent(id) {
+  function selectEvent(id, detectedAt = null) {
     setSelectedEventId(id)
+    setSelectedEventTime(detectedAt)
   }
 
   let content
@@ -202,11 +207,18 @@ function AuthenticatedApp({
           </div>
         </aside>
       )}
+      {/* [UI-EVT03] 기능·역할: 최근 피드백 번호에서 고객 피드백 이동. 수행 이유: 기존 특정 피드백 조회 경로로 사건 상세를 닫고 선택한 건을 표시합니다. */}
       {selectedEventId && (
         <EventDetailDialog
           key={selectedEventId}
           request={visionRequest}
           eventId={selectedEventId}
+          detectedAt={selectedEventTime}
+          feedbackClient={client}
+          feedbackDrafts={eventFeedbackDrafts.current}
+          onNavigate={navigate}
+          onBusyChange={setBusy}
+          onUnauthorized={onUnauthorized}
           onClose={() => setSelectedEventId(null)}
         />
       )}

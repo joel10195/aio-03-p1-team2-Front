@@ -283,10 +283,11 @@ function EventsLog({ request, onSelectEvent }) {
                     />
                   </td>
                   <td className="event-open-cell">
+                    {/* [UI-EVT02] 기능·역할: 선택 사건의 감지 시각 전달. 수행 이유: 피드백에 실제 감지 시각을 자동 첨부합니다. */}
                     <button
                       className="event-open"
                       type="button"
-                      onClick={() => onSelectEvent?.(item.id)}
+                      onClick={() => onSelectEvent?.(item.id, item.detected_at)}
                       aria-label={`${time} 사건 상세 보기`}
                       aria-haspopup="dialog"
                       title="사건 상세 팝업 열기"

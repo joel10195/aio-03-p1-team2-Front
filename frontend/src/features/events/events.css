@@ -215,6 +215,66 @@
   overflow-wrap: anywhere;
   margin-bottom: 12px;
 }
+/* [UI-EVT02] 기능·역할: 상세 팝업 내 피드백 폼 스타일. 수행 이유: 별도 팝업 없이 기존 버튼·입력 스타일과 작은 화면의 줄바꿈을 유지합니다. */
+.workspace .event-feedback {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.workspace .event-feedback form {
+  margin-top: 12px;
+}
+.workspace .event-feedback fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  border: 0;
+}
+.workspace .event-feedback select,
+.workspace .event-feedback textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+.workspace .event-feedback textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.workspace .event-feedback .actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.workspace .event-feedback-context {
+  overflow-wrap: anywhere;
+}
+.workspace .event-feedback-success {
+  color: var(--green);
+}
+/* [UI-EVT03] 기능·역할: 최근 피드백 번호 링크 목록. 수행 이유: 최대 5개 번호를 버튼으로 구분하고 작은 화면에서는 자연스럽게 줄바꿈합니다. */
+.workspace .event-feedback-history {
+  margin-top: 12px;
+}
+.workspace .event-feedback-history h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.workspace .event-feedback-history ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.workspace .event-feedback-history li .button {
+  color: var(--green);
+  font-weight: 600;
+}
 .workspace .vision-actions {
   display: flex;
   flex-wrap: wrap;

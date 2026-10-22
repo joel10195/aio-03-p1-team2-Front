@@ -170,8 +170,9 @@ function MotionRecords({ items, onSelectEvent }) {
               type="button"
               className="user-overview-record"
               aria-label={`${event.id} 내 대시보드 사건 상세 보기`}
-              onClick={() => onSelectEvent(event.id)}
+              onClick={() => onSelectEvent(event.id, event.detected_at)}
             >
+              {/* [UI-EVT02] 기능·역할: 사건 상세에 실제 감지 시각 연결. 수행 이유: 대시보드에서 연 피드백도 같은 사건 정보를 사용합니다. */}
               <time
                 className="user-overview-record-time"
                 dateTime={event.detected_at}
@@ -504,9 +505,9 @@ export default function UserOverview({
               {attention.length ? (
                 <MotionRecords
                   items={attention}
-                  onSelectEvent={(id) => {
+                  onSelectEvent={(id, detectedAt) => {
                     setShowAttention(false)
-                    onSelectEvent(id)
+                    onSelectEvent(id, detectedAt)
                   }}
                 />
               ) : (
