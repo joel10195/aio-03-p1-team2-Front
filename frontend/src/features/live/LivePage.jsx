@@ -2,18 +2,27 @@ import { useEffect, useState } from 'react'
 import { AnalysisSummary } from '../../shared/components/AnalysisResults'
 import PageHeading from '../../shared/components/PageHeading.jsx'
 import QuestionSettingsDialog from './QuestionSettingsDialog'
+import { useRemotePreview } from './useRemotePreview.js'
 import './live.css'
 
 // [UI-CAM01] 기능·역할: 앱에서 공유한 카메라 세션 표시·제어. 수행 이유: 운영현황과 별도 세션을 생성하지 않고 기존 녹화 동작을 유지합니다.
-export default function LivePage({ request = null, camera, visible = true, onSelectEvent }) {
+export default function LivePage({
+  request = null,
+  camera,
+  visible = true,
+  remoteMode = false,
+  onSelectEvent,
+}) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [events, setEvents] = useState([])
   const [eventsError, setEventsError] = useState('')
   const [eventsLoading, setEventsLoading] = useState(false)
+  const [remotePlaying, setRemotePlaying] = useState(true)
+  const remote = useRemotePreview(request, remoteMode && visible && remotePlaying)
 
   useEffect(() => {
-    if (!visible) setSettingsOpen(false)
-  }, [visible])
+    if (!visible || remoteMode) setSettingsOpen(false)
+  }, [visible, remoteMode])
 
   useEffect(() => {
     if (!request || !visible) return
@@ -36,66 +45,102 @@ export default function LivePage({ request = null, camera, visible = true, onSel
       } finally {
         if (!controller.signal.aborted) setEventsLoading(false)
       }
-      if (!controller.signal.aborted) timer = setTimeout(load, camera.active ? 3000 : 10000)
+      if (!controller.signal.aborted)
+        timer = setTimeout(load, camera.active || remoteMode ? 3000 : 10000)
     }
     void load()
     return () => {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [request, visible, camera.active])
+  }, [request, visible, camera.active, remoteMode])
 
   return (
-    <section hidden={!visible} aria-label="실시간 카메라">
+    <section hidden={!visible} aria-label={remoteMode ? '다른 기기 카메라' : '실시간 카메라'}>
       <PageHeading
-        title="실시간 보기"
-        description="내 거실 카메라 화면과 최근 움직임을 확인해요."
+        title={remoteMode ? '다른 기기 보기' : '실시간 보기'}
+        description={
+          remoteMode
+            ? '촬영 중인 다른 기기의 카메라 영상을 확인해요.'
+            : '내 거실 카메라 화면과 최근 움직임을 확인해요.'
+        }
       />
-      <div className="live-toolbar" role="group" aria-label="카메라 제어">
-        <button
-          className="button"
-          type="button"
-          disabled={!request}
-          onClick={() => setSettingsOpen(true)}
-        >
-          분석 설정
-        </button>
-        {(camera.starting || camera.stopping) && (
-          <span className="muted" role="status">
-            {camera.stopping ? '종료 중…' : '준비 중…'}
-          </span>
+      <div
+        className="live-toolbar"
+        role="group"
+        aria-label={remoteMode ? '원격 보기 제어' : '카메라 제어'}
+      >
+        {remoteMode ? (
+          <button
+            className="button remote-playback-control"
+            type="button"
+            aria-label={remotePlaying ? '정지' : '재생'}
+            title={remotePlaying ? '정지' : '재생'}
+            disabled={!request}
+            onClick={() => setRemotePlaying((value) => !value)}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              {remotePlaying ? (
+                <rect x="6" y="6" width="12" height="12" rx="1" />
+              ) : (
+                <path d="M8 5v14l11-7z" />
+              )}
+            </svg>
+          </button>
+        ) : (
+          <>
+            <button
+              className="button"
+              type="button"
+              disabled={!request}
+              onClick={() => setSettingsOpen(true)}
+            >
+              분석 설정
+            </button>
+            {(camera.starting || camera.stopping) && (
+              <span className="muted" role="status">
+                {camera.stopping ? '종료 중…' : '준비 중…'}
+              </span>
+            )}
+            <button
+              className="record-control"
+              type="button"
+              aria-label={
+                camera.stopping
+                  ? '녹화 종료 중'
+                  : camera.starting
+                    ? '녹화 준비 취소'
+                    : camera.active
+                      ? '녹화 중지'
+                      : '카메라 녹화'
+              }
+              title={
+                camera.stopping
+                  ? '녹화 종료 중'
+                  : camera.starting
+                    ? '녹화 준비 취소'
+                    : camera.active
+                      ? '녹화 중지'
+                      : '카메라 녹화'
+              }
+              aria-busy={camera.starting || camera.stopping}
+              data-recording={camera.active}
+              disabled={!request || camera.stopping}
+              onClick={camera.active || camera.starting ? camera.stop : camera.start}
+            >
+              <span aria-hidden="true" />
+            </button>
+          </>
         )}
-        <button
-          className="record-control"
-          type="button"
-          aria-label={
-            camera.stopping
-              ? '녹화 종료 중'
-              : camera.starting
-                ? '녹화 준비 취소'
-                : camera.active
-                  ? '녹화 중지'
-                  : '카메라 녹화'
-          }
-          title={
-            camera.stopping
-              ? '녹화 종료 중'
-              : camera.starting
-                ? '녹화 준비 취소'
-                : camera.active
-                  ? '녹화 중지'
-                  : '카메라 녹화'
-          }
-          aria-busy={camera.starting || camera.stopping}
-          data-recording={camera.active}
-          disabled={!request || camera.stopping}
-          onClick={camera.active || camera.starting ? camera.stop : camera.start}
-        >
-          <span aria-hidden="true" />
-        </button>
       </div>
-      {!request && <p className="admin-note">로그인 후 카메라 녹화를 시작할 수 있습니다.</p>}
-      {camera.error && (
+      {!request && (
+        <p className="admin-note">
+          {remoteMode
+            ? '로그인 후 원격 영상을 볼 수 있습니다.'
+            : '로그인 후 카메라 녹화를 시작할 수 있습니다.'}
+        </p>
+      )}
+      {!remoteMode && camera.error && (
         <p className="api-error" role="alert">
           {camera.error}
         </p>
@@ -109,8 +154,34 @@ export default function LivePage({ request = null, camera, visible = true, onSel
               playsInline
               autoPlay
               aria-label="브라우저 카메라 영상"
+              aria-hidden={remoteMode}
+              style={remoteMode ? { display: 'none' } : undefined}
             />
-            {!camera.device && (
+            {remoteMode && (
+              <>
+                {remotePlaying && remote.url ? (
+                  <img
+                    className="remote-camera-image"
+                    src={remote.url}
+                    alt={`${remote.name} 실시간 영상`}
+                    referrerPolicy="no-referrer"
+                    onError={remote.onError}
+                  />
+                ) : (
+                  <div className="remote-camera-placeholder" role="status">
+                    <p>
+                      {remotePlaying
+                        ? remote.message || '카메라 영상을 연결하고 있습니다.'
+                        : '영상 보기를 정지했습니다. 재생을 눌러 다시 연결하세요.'}
+                    </p>
+                  </div>
+                )}
+                {remotePlaying && remote.url && (
+                  <span className="camera-live">원격 보기 · {remote.name}</span>
+                )}
+              </>
+            )}
+            {!remoteMode && !camera.device && (
               <div className="camera-placeholder">
                 {camera.stopping
                   ? '카메라를 껐습니다. 서버 정리 중…'
@@ -119,7 +190,7 @@ export default function LivePage({ request = null, camera, visible = true, onSel
                     : '녹화 버튼을 눌러 시작하세요.'}
               </div>
             )}
-            {camera.device && (
+            {!remoteMode && camera.device && (
               <span className="camera-live">
                 <i className="dot" aria-hidden="true" />
                 LIVE
@@ -158,7 +229,7 @@ export default function LivePage({ request = null, camera, visible = true, onSel
           </div>
         </section>
       </div>
-      {settingsOpen && visible && (
+      {settingsOpen && visible && !remoteMode && (
         <QuestionSettingsDialog request={request} onClose={() => setSettingsOpen(false)} />
       )}
     </section>

@@ -4,7 +4,17 @@
   justify-content: flex-end;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+}
+.workspace .live-toolbar .button {
+  min-height: 44px;
+}
+.workspace .remote-playback-control {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
 }
 .workspace .record-control {
   display: grid;
@@ -46,11 +56,26 @@
   position: relative;
   background: #17221c;
 }
-.workspace .camera-scene video {
+.workspace .camera-scene video,
+.workspace .remote-camera-image,
+.workspace .remote-camera-placeholder {
   display: block;
   width: 100%;
   height: clamp(420px, 60dvh, 640px);
   object-fit: contain;
+}
+.workspace .remote-camera-placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 20px;
+  color: #dce5df;
+  text-align: center;
+}
+.workspace .remote-camera-placeholder p {
+  margin: 0;
+  max-width: 38ch;
 }
 .workspace .camera-placeholder {
   position: absolute;
@@ -229,11 +254,16 @@
   min-height: 76px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1000px) {
   .workspace .live-view {
     grid-template-columns: 1fr;
   }
-  .workspace .camera-scene video {
+}
+
+@media (max-width: 720px) {
+  .workspace .camera-scene video,
+  .workspace .remote-camera-image,
+  .workspace .remote-camera-placeholder {
     height: clamp(320px, 50dvh, 480px);
   }
 }

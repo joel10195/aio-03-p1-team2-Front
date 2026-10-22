@@ -61,6 +61,7 @@ let overrides = {}
 let feedback = []
 let account = { ...user }
 let currentRole = 'user'
+let currentAccessToken = 'test-token'
 let motionEvents = []
 // [UI-OV06] 기능·역할: 본인 운영현황 API 모의 응답. 수행 이유: 실제 서버를 변경하지 않고 실행·카메라·최근 20건 범위를 검사합니다.
 let overviewRuns = [],
@@ -93,6 +94,12 @@ globalThis.window = {
   },
 }
 globalThis.document = { hidden: false }
+const windowEvents = new EventTarget()
+window.addEventListener = windowEvents.addEventListener.bind(windowEvents)
+window.removeEventListener = windowEvents.removeEventListener.bind(windowEvents)
+const documentEvents = new EventTarget()
+document.addEventListener = documentEvents.addEventListener.bind(documentEvents)
+document.removeEventListener = documentEvents.removeEventListener.bind(documentEvents)
 
 function mockApi(role = 'user') {
   sessionStorage.clear()
@@ -101,6 +108,7 @@ function mockApi(role = 'user') {
   feedback = [{ ...firstFeedback }]
   account = { ...user }
   currentRole = role
+  currentAccessToken = 'test-token'
   motionEvents = []
   overviewRuns = []
   overviewCameras = []
@@ -135,13 +143,13 @@ function mockApi(role = 'user') {
     if (path === '/api/auth/login')
       return Response.json({
         access_token: 'test-token',
-        refresh_token: 'not-for-storage',
+        refresh_token: 'test-refresh-token',
         expires_in: 3600,
       })
     if (path === '/api/auth/register')
       return Response.json({ user_id: user.id, email_confirmation_required: true }, { status: 201 })
     if (path === '/api/auth/me') return Response.json({ id: user.id, role: currentRole })
-    assert.equal(options.headers.Authorization, 'Bearer test-token')
+    assert.equal(options.headers.Authorization, `Bearer ${currentAccessToken}`)
     if (path === '/api/discord/connection') {
       if (method === 'PATCH') discordConnection = { ...discordConnection, ...body }
       return Response.json(discordConnection)
@@ -1257,9 +1265,9 @@ const seedSession = () =>
 for (const role of ['user', 'admin']) {
   view = await login(role)
   const saved = JSON.parse(sessionStorage.get(sessionKey))
-  assert.deepEqual(Object.keys(saved).sort(), ['accessToken', 'expiresAt'])
+  assert.deepEqual(Object.keys(saved).sort(), ['accessToken', 'expiresAt', 'refreshToken'])
   assert.ok(saved.expiresAt > Date.now())
-  assert.ok(!sessionStorage.get(sessionKey).includes('not-for-storage'))
+  assert.equal(saved.refreshToken, 'test-refresh-token')
   assert.ok(!sessionStorage.get(sessionKey).includes('password-for-test'))
   await unmount(view)
   calls = []
@@ -1375,6 +1383,97 @@ assert.equal(sessionStorage.size, 0)
 assert.ok(view.root.findByProps({ id: 'login-email' }))
 await unmount(view)
 console.log('PASS temporary restoration failure retry and explicit sign-in fallback')
+
+// Expired stored access tokens are restored with a rotated refresh token.
+mockApi()
+sessionStorage.set(
+  sessionKey,
+  JSON.stringify({
+    accessToken: 'expired-token',
+    refreshToken: 'stored-refresh',
+    expiresAt: Date.now() - 1000,
+  }),
+)
+overrides['POST /api/auth/refresh'] = (options) => {
+  assert.equal(JSON.parse(options.body).refresh_token, 'stored-refresh')
+  currentAccessToken = 'restored-token'
+  return Response.json({
+    access_token: currentAccessToken,
+    refresh_token: 'next-refresh',
+    expires_in: 30,
+  })
+}
+view = await mount()
+assert.ok(view.root.findByProps({ className: 'dashboard-top' }))
+assert.equal(JSON.parse(sessionStorage.get(sessionKey)).refreshToken, 'next-refresh')
+assert.equal(calls.filter((call) => call.path === '/api/auth/refresh').length, 1)
+await unmount(view)
+
+mockApi()
+sessionStorage.set(
+  sessionKey,
+  JSON.stringify({
+    accessToken: 'expired-token',
+    refreshToken: 'revoked-refresh',
+    expiresAt: Date.now() - 1000,
+  }),
+)
+overrides['POST /api/auth/refresh'] = () => Response.json({ detail: 'Revoked' }, { status: 401 })
+view = await mount()
+assert.equal(sessionStorage.size, 0)
+assert.ok(screen(view).includes('로그인이 만료되었습니다'))
+await unmount(view)
+
+view = await login()
+const refreshNow = Date.now
+Date.now = () => refreshNow() + 3570000
+let resolveLateRefresh
+overrides['POST /api/auth/refresh'] = () =>
+  new Promise((resolve) => {
+    resolveLateRefresh = resolve
+  })
+await act(async () => windowEvents.dispatchEvent(new Event('focus')))
+await click(view, '로그아웃')
+await act(async () =>
+  resolveLateRefresh(
+    Response.json({
+      access_token: 'late-token',
+      refresh_token: 'late-refresh',
+      expires_in: 3600,
+    }),
+  ),
+)
+assert.equal(sessionStorage.size, 0)
+assert.ok(screen(view).includes('내 카메라 확인하기'))
+Date.now = refreshNow
+await unmount(view)
+
+view = await login()
+Date.now = () => refreshNow() + 3570000
+let verifyRenewedIdentity = false
+overrides['POST /api/auth/refresh'] = () =>
+  Response.json({
+    access_token: 'new-access',
+    refresh_token: 'new-refresh',
+    expires_in: 3600,
+  })
+overrides['GET /api/auth/me'] = () =>
+  verifyRenewedIdentity
+    ? Response.json({ id: user.id, role: 'user' })
+    : Response.json({ detail: 'Temporary outage' }, { status: 503 })
+await act(async () => windowEvents.dispatchEvent(new Event('focus')))
+assert.equal(JSON.parse(sessionStorage.get(sessionKey)).refreshToken, 'new-refresh')
+assert.ok(view.root.findByProps({ className: 'dashboard-top' }))
+verifyRenewedIdentity = true
+currentAccessToken = 'new-access'
+await act(async () => windowEvents.dispatchEvent(new Event('focus')))
+assert.equal(calls.filter((call) => call.path === '/api/auth/refresh').length, 1)
+assert.equal(JSON.parse(sessionStorage.get(sessionKey)).accessToken, currentAccessToken)
+Date.now = refreshNow
+await unmount(view)
+console.log(
+  'PASS expired-session renewal, revoked credentials, late logout responses and identity retry after rotation',
+)
 
 const originalNow = Date.now
 const originalAddEventListener = window.addEventListener
@@ -2045,6 +2144,59 @@ await click(view, '카메라 녹화')
 await allowTestCamera()
 await click(view, '내 대시보드')
 assert.ok(overviewCardText('현재 카메라 상태').includes('CAMERA ON'))
+// Refresh twice concurrently while the same camera session continues uploading frames.
+const realNow = Date.now
+let completeRefresh
+overrides['POST /api/auth/refresh'] = (options) => {
+  assert.equal(JSON.parse(options.body).refresh_token, 'test-refresh-token')
+  return new Promise((resolve) => {
+    completeRefresh = resolve
+  })
+}
+Date.now = () => realNow() + 3570000
+await act(async () => {
+  windowEvents.dispatchEvent(new Event('focus'))
+  windowEvents.dispatchEvent(new Event('focus'))
+})
+assert.equal(calls.filter((call) => call.path === '/api/auth/refresh').length, 1)
+const cameraStartsBeforeRefresh = calls.filter(
+  (call) => call.path === '/api/motion/runs' && call.method === 'POST',
+).length
+const framesBeforeRefresh = calls.filter((call) => call.path.endsWith('/frames')).length
+await act(async () => {
+  currentAccessToken = 'renewed-token'
+  completeRefresh(
+    Response.json({
+      access_token: currentAccessToken,
+      refresh_token: 'rotated-refresh',
+      expires_in: 3600,
+    }),
+  )
+})
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 150))
+})
+assert.ok(calls.filter((call) => call.path.endsWith('/frames')).length > framesBeforeRefresh)
+const renewedFrame = calls.filter((call) => call.path.endsWith('/frames')).at(-1)
+assert.equal(renewedFrame.options.headers.Authorization, 'Bearer renewed-token')
+assert.equal(
+  calls.filter((call) => call.path === '/api/motion/runs' && call.method === 'POST').length,
+  cameraStartsBeforeRefresh,
+)
+assert.equal(cameraTracks.at(-1).readyState, 'live')
+assert.equal(JSON.parse(sessionStorage.get(sessionKey)).refreshToken, 'rotated-refresh')
+Date.now = realNow
+const stopRequestsBeforeRemoteTab = calls.filter((call) => call.path.endsWith('/stop')).length
+const cameraOpensBeforeRemoteTab = cameraOpenRequests
+await click(view, '다른 기기 보기')
+assert.equal(findButton(view, '다른 기기 보기').props['aria-current'], 'page')
+assert.equal(cameraTracks.at(-1).readyState, 'live')
+await click(view, '실시간 보기')
+assert.equal(cameraOpenRequests, cameraOpensBeforeRemoteTab)
+assert.equal(
+  calls.filter((call) => call.path.endsWith('/stop')).length,
+  stopRequestsBeforeRemoteTab,
+)
 await click(view, '로그아웃')
 assert.ok(cameraTracks.every((track) => track.readyState === 'ended'))
 assert.equal(view.root.findAllByProps({ className: 'user-overview' }).length, 0)
@@ -2054,7 +2206,112 @@ else delete globalThis.navigator
 if (savedCreateElement) document.createElement = savedCreateElement
 else delete document.createElement
 console.log(
-  'PASS shared camera ON/OFF, permission, track mute/recovery/disconnect, navigation, immediate stop and logout cleanup',
+  'PASS shared camera controls, token rotation without capture restart, latest upload credentials and logout cleanup',
+)
+
+// Remote viewers only read existing runs and preview tickets; they never own a camera session.
+view = await login()
+await click(view, '실시간 보기')
+await click(view, '다른 기기 보기')
+assert.ok(screen(view).includes('촬영 중인 카메라가 없습니다'))
+assert.equal(
+  view.root.findByProps({ className: 'remote-camera-placeholder' }).findAllByType('button').length,
+  0,
+)
+const remoteRun = { id: '8'.repeat(32), camera_id: overviewCameraId, status: 'running' }
+overviewRuns = [remoteRun]
+overviewCameras = [{ id: overviewCameraId, name: '집 노트북' }]
+let ticketNumber = 0
+overrides[`POST /api/motion/runs/${remoteRun.id}/preview-ticket`] = () =>
+  Response.json({
+    url: `/api/motion/runs/${remoteRun.id}/preview.mjpg?ticket=${++ticketNumber}`,
+    expires_in: 60,
+  })
+const originalSetTimeout = globalThis.setTimeout
+let renewPreview
+globalThis.setTimeout = (callback, delay, ...args) => {
+  const id = originalSetTimeout(callback, delay, ...args)
+  if (delay === 48000)
+    renewPreview = () => {
+      clearTimeout(id)
+      callback()
+    }
+  return id
+}
+await click(view, '정지')
+await click(view, '재생')
+assert.ok(
+  view.root.findByProps({ className: 'remote-camera-image' }).props.src.endsWith('ticket=1'),
+)
+assert.equal(findButton(view, '다른 기기 보기').props['aria-current'], 'page')
+assert.equal(view.root.findAllByProps({ className: 'record-control' }).length, 0)
+assert.equal(
+  calls.findLast((call) => call.path === '/api/motion/runs').query.get('active_only'),
+  'true',
+)
+await act(async () => renewPreview())
+assert.ok(
+  view.root.findByProps({ className: 'remote-camera-image' }).props.src.endsWith('ticket=2'),
+)
+await act(async () => {
+  document.hidden = true
+  documentEvents.dispatchEvent(new Event('visibilitychange'))
+})
+assert.equal(view.root.findAllByProps({ className: 'remote-camera-image' }).length, 0)
+await act(async () => {
+  document.hidden = false
+  documentEvents.dispatchEvent(new Event('visibilitychange'))
+})
+assert.ok(view.root.findByProps({ className: 'remote-camera-image' }))
+await act(async () => view.root.findByProps({ className: 'remote-camera-image' }).props.onError())
+assert.equal(view.root.findAllByProps({ className: 'remote-camera-image' }).length, 0)
+assert.ok(screen(view).includes('영상 연결이 끊겼습니다'))
+await click(view, '정지')
+await click(view, '재생')
+remoteRun.status = 'stopped'
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 3100))
+})
+assert.ok(screen(view).includes('카메라 연결이 종료됐습니다'))
+assert.equal(view.root.findAllByProps({ className: 'remote-camera-image' }).length, 0)
+remoteRun.status = 'running'
+await click(view, '정지')
+await click(view, '재생')
+await click(view, '고객 피드백')
+assert.equal(view.root.findAllByProps({ className: 'remote-camera-image' }).length, 0)
+await click(view, '다른 기기 보기')
+assert.ok(view.root.findByProps({ className: 'remote-camera-image' }))
+await click(view, '정지')
+assert.equal(findButton(view, '다른 기기 보기').props['aria-current'], 'page')
+assert.equal(view.root.findAllByProps({ className: 'remote-camera-image' }).length, 0)
+assert.ok(screen(view).includes('영상 보기를 정지했습니다'))
+const ticketsWhileStopped = ticketNumber
+await act(async () => {
+  document.hidden = true
+  documentEvents.dispatchEvent(new Event('visibilitychange'))
+})
+await act(async () => {
+  document.hidden = false
+  documentEvents.dispatchEvent(new Event('visibilitychange'))
+})
+assert.equal(ticketNumber, ticketsWhileStopped)
+await click(view, '재생')
+assert.ok(view.root.findByProps({ className: 'remote-camera-image' }))
+assert.ok(ticketNumber > ticketsWhileStopped)
+await click(view, '정지')
+assert.equal(view.root.findAllByProps({ className: 'remote-camera-image' }).length, 0)
+assert.ok(findButton(view, '재생'))
+assert.ok(!calls.some((call) => /\/(frames|stop)$/.test(call.path)))
+assert.ok(
+  !calls.some(
+    (call) =>
+      call.method === 'POST' && ['/api/motion/runs', '/api/motion/cameras'].includes(call.path),
+  ),
+)
+await unmount(view)
+globalThis.setTimeout = originalSetTimeout
+console.log(
+  'PASS remote camera discovery, ticket renewal, visibility/navigation cleanup, errors and viewer-only exit',
 )
 
 const previewItems = ['not_confirmed', 'uncertain', 'confirmed', 'confirmed'].map(

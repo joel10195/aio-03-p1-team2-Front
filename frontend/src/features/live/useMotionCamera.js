@@ -7,6 +7,8 @@ const isTerminal = (run) => !run || ['stopped', 'failed'].includes(run.status)
 export function useMotionCamera(request) {
   const videoRef = useRef(null)
   const sessionRef = useRef(null)
+  const latestRequest = useRef(request)
+  latestRequest.current = request
   const mounted = useRef(true)
   const [device, setDevice] = useState(null)
   const [run, setRun] = useState(null)
@@ -58,9 +60,10 @@ export function useMotionCamera(request) {
     setRun(null)
     setError('')
     setStatusError('')
+    const send = (...args) => latestRequest.current(...args)
     const session = createCameraSession({
       video: videoRef.current,
-      request,
+      request: send,
       // [UI-CAM01] 기능·역할: 카메라 트랙 상태 공유. 수행 이유: 운영현황에서도 같은 세션을 사용하고 중복 카메라 연결을 만들지 않습니다.
       onCameraStateChange: (next) => {
         if (mounted.current && sessionRef.current === session) setCameraState(next)
@@ -69,7 +72,7 @@ export function useMotionCamera(request) {
         if (mounted.current && sessionRef.current === session) {
           setDevice({ label: stream.getVideoTracks()[0].label || '기본 웹캠' })
         }
-        const camera = await registerBrowserCamera(request, stream, signal)
+        const camera = await registerBrowserCamera(send, stream, signal)
         return { camera_id: camera.id }
       },
       onStarted: (next) => {

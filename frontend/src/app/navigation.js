@@ -1,6 +1,7 @@
 const common = [
   { id: 'profile', label: '나의 프로필' },
   { id: 'live', label: '실시간 보기' },
+  { id: 'remote-live', label: '다른 기기 보기' },
 ]
 const userMenu = [
   ...common,
