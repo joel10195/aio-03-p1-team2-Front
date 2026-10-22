@@ -96,7 +96,7 @@ function AuthenticatedApp({
   function navigate(next) {
     const nextPage = typeof next === 'string' ? next : next.page
     // [UI-NAV01] 기능·역할: 활성 메뉴 재클릭 시 데이터 새로고침. 수행 이유: 홈·실시간 보기·프로필은 기존 동작을 유지하고 다른 화면의 목록만 갱신합니다.
-    if (nextPage === page && !['profile', 'live'].includes(nextPage)) {
+    if (nextPage === page && !['profile', 'live', 'remote-live'].includes(nextPage)) {
       setPageRevision((value) => value + 1)
       if (nextPage === 'status') void notifications.refresh()
     }
@@ -178,11 +178,12 @@ function AuthenticatedApp({
       <LivePage
         request={visionRequest}
         camera={camera}
-        visible={page === 'live'}
+        visible={page === 'live' || page === 'remote-live'}
+        remoteMode={page === 'remote-live'}
         onSelectEvent={selectEvent}
       />
       <PageRefreshContext.Provider value={pageRevision}>
-        {page !== 'live' && content}
+        {page !== 'live' && page !== 'remote-live' && content}
       </PageRefreshContext.Provider>
       {notifications.toast && (
         <aside className="notification-toast" role="status" aria-live="polite">
