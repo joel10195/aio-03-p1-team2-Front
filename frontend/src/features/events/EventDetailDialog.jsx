@@ -2,6 +2,8 @@ import AnalysisResults from '../../shared/components/AnalysisResults'
 import { useEffect, useRef, useState } from 'react'
 import Dialog from '../../shared/components/Dialog'
 import AdminAnalysisHistory from './AdminAnalysisHistory.jsx'
+import EventFeedbackForm from './EventFeedbackForm.jsx'
+import { useNavigationLock } from '../../shared/hooks/useNavigationLock.js'
 
 const analysisLabels = {
   collecting: '촬영 중',
@@ -70,7 +72,15 @@ export default function EventDetailDialog({
   eventId,
   onClose,
   apiPrefix = '/api/motion',
+  detectedAt,
+  feedbackClient,
+  feedbackDrafts,
+  onBusyChange,
+  onUnauthorized,
+  onNavigate,
 }) {
+  const [feedbackBusy, setFeedbackBusy] = useState(false)
+  useNavigationLock(feedbackBusy, onBusyChange)
   const [analysis, setAnalysis] = useState(null)
   const [parts, setParts] = useState([])
   const [selectedPart, setSelectedPart] = useState(null)
@@ -171,7 +181,16 @@ export default function EventDetailDialog({
   }
 
   return (
-    <Dialog open onClose={onClose} title="사건 상세" className="event-detail-dialog">
+    <Dialog
+      open
+      onClose={(event) => {
+        // [UI-EVT02] 기능·역할: 피드백 전송 중 닫기 방지. 수행 이유: 저장 완료 여부가 불명확해져 같은 의견을 중복 전송하지 않도록 합니다.
+        if (feedbackBusy) event?.preventDefault?.()
+        else onClose()
+      }}
+      title="사건 상세"
+      className="event-detail-dialog"
+    >
       <div className="profile-body">
         <p className="muted event-id">사건 {eventId}</p>
         {error && (
@@ -204,6 +223,18 @@ export default function EventDetailDialog({
           <p className="api-error" role="alert">
             {analysis.error_message}
           </p>
+        )}
+        {/* [UI-EVT02] 기능·역할: 본인 사건의 평가 폼 연결. 수행 이유: 관리자 타인 사건 조회에는 작성 버튼을 제공하지 않고 기존 본인 피드백 권한을 유지합니다. */}
+        {feedbackClient && apiPrefix === '/api/motion' && analysis && (
+          <EventFeedbackForm
+            client={feedbackClient}
+            eventId={eventId}
+            detectedAt={detectedAt}
+            drafts={feedbackDrafts}
+            onBusyChange={setFeedbackBusy}
+            onUnauthorized={onUnauthorized}
+            onNavigate={onNavigate}
+          />
         )}
         <h3>촬영 사진</h3>
         <div className="part-list" aria-label="사진 묶음 선택">
