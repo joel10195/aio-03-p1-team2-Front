@@ -15,10 +15,15 @@ export function readSession(baseUrl) {
       typeof value?.accessToken === 'string' &&
       value.accessToken &&
       Number.isFinite(value.expiresAt) &&
-      value.expiresAt > Date.now()
+      (value.expiresAt > Date.now() ||
+        (typeof value.refreshToken === 'string' && value.refreshToken))
     ) {
       // Identity and role must always be obtained from /api/auth/me.
-      return { accessToken: value.accessToken, expiresAt: value.expiresAt }
+      return {
+        accessToken: value.accessToken,
+        refreshToken: typeof value.refreshToken === 'string' ? value.refreshToken : '',
+        expiresAt: value.expiresAt,
+      }
     }
   } catch {
     // Malformed or blocked storage is treated as signed out.
@@ -37,7 +42,11 @@ export function saveSession(baseUrl, tokens, receivedAt = Date.now()) {
   try {
     window.sessionStorage.setItem(
       keyFor(baseUrl),
-      JSON.stringify({ accessToken: tokens.access_token, expiresAt }),
+      JSON.stringify({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token || '',
+        expiresAt,
+      }),
     )
   } catch {
     // Return the expiry so memory-only sessions also expire correctly.
