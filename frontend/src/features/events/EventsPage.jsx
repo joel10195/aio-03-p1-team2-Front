@@ -273,7 +273,8 @@ function EventsLog({ request, onSelectEvent }) {
                   <td className="event-date">
                     <time dateTime={item.detected_at}>{time}</time>
                   </td>
-                  <td className="event-summary">
+                  {/* [UI-EVT01] 기능·역할: 표의 분석 결과 셀 스타일 분리. 수행 이유: 실시간 카드의 event-summary(grid)가 표 셀에 적용되어 행 높이·구분선이 어긋나는 문제를 방지합니다. */}
+                  <td className="event-analysis-cell">
                     <AnalysisResults
                       questions={item.questions}
                       result={item.result}

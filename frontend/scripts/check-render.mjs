@@ -2106,6 +2106,22 @@ await act(async () =>
 for (const question of previewQuestions) assert.ok(screen(view).includes(question.question))
 for (const item of previewItems)
   assert.ok(screen(view).includes(item.summary), 'Event details must retain every answer')
+await act(async () => view.root.findByProps({ 'aria-label': '창 닫기' }).props.onClick())
+await click(view, '모니터링현황')
+// [UI-EVT01] 기능·역할: 정상·실패 혼합 목록의 표 구조 검사. 수행 이유: 분석 결과 셀에 카드용 grid 클래스가 다시 적용되지 않고 상세 버튼을 포함한 세 열이 유지되는지 확인합니다.
+const monitoringRows = view.root
+  .findByProps({ className: 'dashboard-panel table-panel events-panel' })
+  .findByType('tbody')
+  .findAllByType('tr')
+assert.equal(monitoringRows.length, 4)
+for (const row of monitoringRows) {
+  const cells = row.findAllByType('td')
+  assert.equal(cells.length, 3)
+  assert.ok(cells.every((cell) => !cell.props.className?.split(' ').includes('event-summary')))
+  assert.equal(cells[2].findByType('button').props['aria-haspopup'], 'dialog')
+}
+assert.ok(text(monitoringRows[3]).includes('분석 실패'))
+assert.ok(text(monitoringRows[0]).includes(previewItems[0].summary))
 await unmount(view)
 console.log(
   'PASS one preview per event, verdict counts and summary priority, failed state and full question/answer details',
