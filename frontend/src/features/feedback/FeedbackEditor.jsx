@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react'
 import Dialog from '../../shared/components/Dialog.jsx'
 import { FEEDBACK_KINDS } from './constants.js'
 import FeedbackProcessForm from './FeedbackProcessForm.jsx'
+import { splitEventFeedback } from './eventFeedbackContext.js'
 
 export default function FeedbackEditor({ editor, form, setForm, busy, error, onSubmit, onCancel }) {
+  const eventContext = editor.type === 'edit' ? splitEventFeedback(editor.item.content).context : ''
   const titleRef = useRef(null)
   const statusRef = useRef(null)
   useEffect(() => {
@@ -68,11 +70,19 @@ export default function FeedbackEditor({ editor, form, setForm, busy, error, onS
               ))}
             </select>
 
+            {eventContext && (
+              <div aria-label="연결된 사건 정보">
+                <p className="feedback-copy">
+                  {eventContext.replace(/\r?\n\[사용자 의견\]\r?\n$/, '').trim()}
+                </p>
+                <p className="muted">사건 정보는 유지되며 아래에서 의견만 수정할 수 있습니다.</p>
+              </div>
+            )}
             <label htmlFor="feedback-content">내용</label>
 
             <textarea
               id="feedback-content"
-              maxLength={1000}
+              maxLength={Math.max(0, 1000 - eventContext.length)}
               required
               value={form.content}
               onChange={(event) =>

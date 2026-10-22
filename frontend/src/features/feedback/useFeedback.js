@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { PageRefreshContext } from '../../shared/hooks/PageRefreshContext.js'
 import { createFeedbackApi } from './feedbackApi.js'
+import { splitEventFeedback } from './eventFeedbackContext.js'
 
 const PAGE_SIZE = 20
 const EMPTY_SEARCH = { q: '', feedbackId: '' }
@@ -228,7 +229,7 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId }) 
         ? {
             title: item.title,
             kind: item.kind,
-            content: item.content,
+            content: type === 'edit' ? splitEventFeedback(item.content).opinion : item.content,
             status: item.status,
             admin_note: item.admin_note ?? '',
           }
@@ -272,7 +273,14 @@ export function useFeedback({ client, user, onUnauthorized, targetFeedbackId }) 
         const body = {
           title: form.title.trim(),
           kind: form.kind,
-          content: form.content.trim(),
+          content:
+            (editor.type === 'edit' ? splitEventFeedback(editor.item.content).context : '') +
+            form.content.trim(),
+        }
+
+        if (body.content.length > 1000) {
+          setActionError('사건 정보를 포함해 1,000자 이내로 입력해 주세요.')
+          return
         }
 
         if (editor.type === 'edit') {

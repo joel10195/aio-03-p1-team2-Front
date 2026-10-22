@@ -160,6 +160,12 @@ function mockApi(role = 'user') {
     }
     if (path === '/api/motion/events')
       return Response.json(motionEvents.slice(0, Number(parsed.searchParams.get('limit') || 20)))
+    if (/^\/api\/motion\/events\/[^/]+$/.test(path)) {
+      const item = motionEvents.find((event) => event.id === path.split('/').at(-1))
+      return item
+        ? Response.json(item)
+        : Response.json({ detail: '사건을 찾을 수 없습니다.' }, { status: 404 })
+    }
     if (path === '/api/motion/runs')
       return Response.json(overviewRuns.slice(0, Number(parsed.searchParams.get('limit') || 20)))
     if (path === '/api/motion/cameras') return Response.json(overviewCameras)
@@ -243,7 +249,11 @@ function mockApi(role = 'user') {
           ? Response.json(item)
           : Response.json({ detail: '피드백을 찾을 수 없습니다.' }, { status: 404 })
       }
-      if (method === 'POST') feedback.unshift({ ...firstFeedback, ...body, id: 2 })
+      if (method === 'POST') {
+        const item = { ...firstFeedback, ...body, id: 2 }
+        feedback.unshift(item)
+        return Response.json(item, { status: 201 })
+      }
       if (method === 'PATCH')
         feedback = feedback.map((item) => (item.id === id ? { ...item, ...body } : item))
       if (method === 'DELETE') {
@@ -2591,6 +2601,103 @@ for (const role of ['user', 'admin']) {
 }
 console.log(
   'PASS inline event feedback, own scope, event timestamps, all kinds, length boundaries, preserved drafts, failures, duplicate submit/close protection and expiry',
+)
+
+// Notifications and DM links contain event IDs without detection timestamps.
+view = await login('user', previewEvents)
+const linkedEvent = previewEvents[0]
+notices = [{ ...notices[0], event_id: linkedEvent.id }]
+await click(view, '알림')
+await act(async () =>
+  view.root
+    .findByProps({ className: 'notification-dropdown' })
+    .findAllByType('button')
+    .find((button) => text(button) === '새로고침')
+    .props.onClick(),
+)
+overrides[`GET /api/motion/events/${linkedEvent.id}`] = () =>
+  Response.json({ detail: '시각 조회 실패 검사' }, { status: 503 })
+await act(async () => view.root.findByProps({ className: 'notification-item' }).props.onClick())
+await click(view, '이 사건 평가·피드백')
+await change(view, { id: 'event-feedback-kind' }, 'accurate')
+await change(view, { id: 'event-feedback-content' }, '알림에서 작성한 의견')
+assert.ok(screen(view).includes('감지 시각을 불러오지 못했어요.'))
+assert.equal(findButton(view, '피드백 등록').props.disabled, true)
+await submitEventFeedback(view)
+assert.ok(!calls.some((call) => call.path === '/api/feedback' && call.method === 'POST'))
+delete overrides[`GET /api/motion/events/${linkedEvent.id}`]
+await click(view, '감지 시각 다시 조회')
+assert.equal(findButton(view, '피드백 등록').props.disabled, false)
+await submitEventFeedback(view)
+const linkedContent = feedback.find((item) => item.id === 2).content
+const linkedTimeLabel = new Intl.DateTimeFormat('ko-KR', {
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+  timeZone: 'Asia/Seoul',
+}).format(new Date(linkedEvent.detected_at))
+assert.ok(linkedContent.includes(`감지 시각: ${linkedTimeLabel} (KST)`))
+assert.ok(!linkedContent.includes('확인할 수 없음'))
+await click(view, '창 닫기')
+await click(view, '고객 피드백')
+await act(async () =>
+  view.root
+    .findByProps({ 'aria-label': '피드백 #2' })
+    .findAllByType('button')
+    .find((button) => text(button) === '수정')
+    .props.onClick(),
+)
+assert.equal(view.root.findByProps({ id: 'feedback-content' }).props.value, '알림에서 작성한 의견')
+assert.ok(
+  text(view.root.findByProps({ 'aria-label': '연결된 사건 정보' })).includes(linkedEvent.id),
+)
+const opinionLimit = view.root.findByProps({ id: 'feedback-content' }).props.maxLength
+await change(view, { id: 'feedback-content' }, 'x'.repeat(opinionLimit + 1))
+await submit(view)
+assert.ok(!calls.some((call) => call.path === '/api/feedback/2' && call.method === 'PATCH'))
+await change(view, { id: 'feedback-title' }, '수정한 제목')
+await change(view, { id: 'feedback-content' }, 'x'.repeat(opinionLimit))
+await submit(view)
+const updatedContent = feedback.find((item) => item.id === 2).content
+assert.equal(updatedContent.length, 1000)
+assert.equal(
+  updatedContent.slice(0, linkedContent.indexOf('[사용자 의견]')),
+  linkedContent.slice(0, linkedContent.indexOf('[사용자 의견]')),
+)
+await click(view, '모니터링현황')
+await act(async () =>
+  view.root
+    .findByProps({ className: 'dashboard-panel table-panel events-panel' })
+    .findByType('tbody')
+    .findAllByType('tr')[0]
+    .findByType('button')
+    .props.onClick(),
+)
+assert.ok(findButton(view, '피드백 #2 보기'), 'Editing the opinion must preserve event history')
+await unmount(view)
+
+mockApi()
+motionEvents = previewEvents
+window.history.replaceState(null, '', '/?event=' + linkedEvent.id)
+let finishEventTime, eventTimeSignal
+overrides[`GET /api/motion/events/${linkedEvent.id}`] = (options) => {
+  eventTimeSignal = options.signal
+  return new Promise((resolve) => {
+    finishEventTime = resolve
+  })
+}
+view = await mount()
+await change(view, { id: 'login-email' }, user.email)
+await change(view, { id: 'login-password' }, 'password-for-test')
+await submit(view)
+await click(view, '이 사건 평가·피드백')
+assert.equal(findButton(view, '피드백 등록').props.disabled, true)
+await click(view, '창 닫기')
+assert.equal(eventTimeSignal.aborted, true)
+await act(async () => finishEventTime(Response.json(linkedEvent)))
+assert.equal(view.root.findAllByType('dialog').length, 0)
+await unmount(view)
+console.log(
+  'PASS notification timestamp lookup/retry, guarded submission, event reference preservation after editing and DM lookup cancellation',
 )
 
 // [UI-EVT03] 기능·역할: 최근 5개 피드백의 서버 조회·번호 이동 검사. 수행 이유: 사건·본인 범위, 등록 직후 갱신, 재접속 유지와 삭제·실패·취소를 검증합니다.

@@ -228,6 +228,7 @@ export default function EventDetailDialog({
         {feedbackClient && apiPrefix === '/api/motion' && analysis && (
           <EventFeedbackForm
             client={feedbackClient}
+            request={request}
             eventId={eventId}
             detectedAt={detectedAt}
             drafts={feedbackDrafts}

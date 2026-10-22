@@ -7,6 +7,7 @@ const emptyDraft = () => ({ kind: '', content: '' })
 // [UI-EVT02] 기능·역할: 사건 상세 안에서 기존 피드백 API로 평가 등록. 수행 이유: 백엔드 필드 추가 없이 사건 정보는 본문에 첨부하고 본인 피드백으로 저장합니다.
 export default function EventFeedbackForm({
   client,
+  request,
   eventId,
   detectedAt,
   drafts,
@@ -28,16 +29,41 @@ export default function EventFeedbackForm({
   const active = useRef(true)
   const trigger = useRef(null)
   const kindInput = useRef(null)
-  const validTime = detectedAt && Number.isFinite(Date.parse(detectedAt))
+  const [eventTime, setEventTime] = useState(null)
+  const [timeError, setTimeError] = useState('')
+  const [timeRevision, setTimeRevision] = useState(0)
+  const suppliedTime = detectedAt && Number.isFinite(Date.parse(detectedAt)) ? detectedAt : null
+  const resolvedTime = suppliedTime || eventTime
+  const validTime = resolvedTime && Number.isFinite(Date.parse(resolvedTime))
   const timeLabel = validTime
     ? new Intl.DateTimeFormat('ko-KR', {
         dateStyle: 'medium',
         timeStyle: 'medium',
         timeZone: 'Asia/Seoul',
-      }).format(new Date(detectedAt)) + ' (KST)'
-    : '확인할 수 없음'
+      }).format(new Date(resolvedTime)) + ' (KST)'
+    : '조회 중…'
   const context = `[대상 이벤트]\n이벤트 ID: ${eventId}\n감지 시각: ${timeLabel}\n\n[사용자 의견]\n`
   const maxLength = Math.max(0, 1000 - context.length)
+
+  useEffect(() => {
+    if (suppliedTime) return
+    const controller = new AbortController()
+    setEventTime(null)
+    setTimeError('')
+    request(`/api/motion/events/${eventId}`, { signal: controller.signal })
+      .then((item) => {
+        if (controller.signal.aborted) return
+        if (!item.detected_at || !Number.isFinite(Date.parse(item.detected_at)))
+          throw new Error('사건의 감지 시각이 없습니다.')
+        setEventTime(item.detected_at)
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted) return
+        if (cause.status === 401 || cause.status === 403) onUnauthorized?.()
+        else setTimeError(cause.message)
+      })
+    return () => controller.abort()
+  }, [request, eventId, suppliedTime, timeRevision, onUnauthorized])
 
   useEffect(() => {
     active.current = true
@@ -88,6 +114,10 @@ export default function EventFeedbackForm({
   async function submit(event) {
     event.preventDefault()
     if (pending.current) return
+    if (!validTime) {
+      setError('감지 시각을 조회한 뒤 등록해 주세요.')
+      return
+    }
     if (!Object.hasOwn(FEEDBACK_KINDS, draft.kind) || !draft.content.trim()) {
       setError('피드백 유형을 선택하고 내용을 입력해 주세요.')
       return
@@ -153,6 +183,18 @@ export default function EventFeedbackForm({
       >
         이 사건 평가·피드백
       </button>
+      {timeError && (
+        <div role="alert">
+          <p className="form-error">감지 시각을 불러오지 못했어요. {timeError}</p>
+          <button
+            type="button"
+            className="button"
+            onClick={() => setTimeRevision((value) => value + 1)}
+          >
+            감지 시각 다시 조회
+          </button>
+        </div>
+      )}
       {message && (
         <p className="event-feedback-success" role="status">
           {message}
@@ -208,7 +250,7 @@ export default function EventFeedbackForm({
         <p className="muted event-feedback-context">
           대상 사건: {eventId}
           <br />
-          감지 시각: {timeLabel}
+          감지 시각: {timeError ? '조회 실패' : timeLabel}
         </p>
         <p className="muted">사건 ID와 감지 시각이 피드백 내용에 함께 저장됩니다.</p>
         <fieldset disabled={busy}>
@@ -250,7 +292,7 @@ export default function EventFeedbackForm({
             <button type="button" className="button" onClick={collapse}>
               접기
             </button>
-            <button type="submit" className="button primary">
+            <button type="submit" className="button primary" disabled={!validTime}>
               {busy ? '등록 중…' : '피드백 등록'}
             </button>
           </div>
