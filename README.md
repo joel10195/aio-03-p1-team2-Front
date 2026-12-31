@@ -1,8 +1,90 @@
-﻿# 우리집 노트캠 · React 프론트엔드
+# NoteCam | AI 홈 CCTV · Frontend
+
+> 별도 CCTV 장비 없이 브라우저 웹캠으로 움직임을 감지하고, Gemini AI로 사건을 분석해 기록·알림을 제공하는 홈 모니터링 서비스
+
+**엔코아 AI 캠퍼스 · AIO 03기 · P1 Team 2 · 2026.10.06–10.22**
+
+[팀 제출용 통합 저장소](https://github.com/encore-ai-campus/aio-03-p1-team2) · [Backend](https://github.com/joel10195/aio-03-p1-team2-Back) · [Frontend](https://github.com/joel10195/aio-03-p1-team2-Front)
+
+이 저장소는 NoteCam 팀 프로젝트의 프론트엔드 개발 저장소입니다. 아래 서비스 개요와 설계 산출물은 팀 최종 제출본을 기준으로 정리했습니다.
+
+## 프로젝트 소개
+
+NoteCam은 집 안의 상황을 확인하고 싶지만 별도 홈캠 구매가 부담스러운 사용자를 위한 AI 홈 모니터링 서비스입니다. 브라우저에서 촬영한 프레임을 FastAPI로 전송하고, 움직임 감지·사진 저장·AI 분석 결과 조회를 연결합니다.
+
+## 서비스 화면
+
+| 메인 화면 | 사용자 대시보드 |
+|---|---|
+| ![소개](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/screenshots/01-landing.jpg?raw=true) | ![사용자 대시보드](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/screenshots/04-user-dashboard.jpg?raw=true) |
+| 실시간 보기 | AI 사건 상세 |
+| ![실시간 보기](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/screenshots/05-live-camera.jpg?raw=true) | ![AI 분석](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/screenshots/07-event-detail.jpg?raw=true) |
+| 관리자 운영현황 | 관리자 Gemini 분석 기록 |
+| ![운영현황](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/screenshots/11-admin-overview.jpg?raw=true) | ![Gemini 분석](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/screenshots/16-admin-gemini-analysis.jpg?raw=true) |
+
+[전체 18개 화면 및 기능 명세 보기](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/docs/screen-design.md)
+
+## 주요 기능
+
+| 구분 | 기능 |
+|---|---|
+| 계정 | Supabase Auth 기반 회원가입·로그인, 프로필, 사용자/관리자 역할 분리 |
+| 카메라 | 브라우저 카메라 제어, JPEG 프레임 전송, 움직임 감지 |
+| AI | OpenCV·YOLO 감지, Gemini 질문별 분석 및 사건 종합 분석 |
+| 기록 | 사건·사진 묶음·분석 결과 조회 |
+| 실시간 | 웹 알림 조회·읽음, Redis Pub/Sub 기반 SSE, 다른 기기 미리보기 |
+| 관리 | 계정·피드백 관리, 관리자 감사 로그, 카메라·분석 기록 조회 |
+| 선택적 연동 | Discord OAuth 및 DM 알림 (설정 필요) |
+
+## 시스템 아키텍처
+
+```mermaid
+flowchart LR
+  B[React 웹 브라우저 / 카메라] <-->|REST·JPEG·SSE·MJPEG| F[FastAPI]
+  F <--> S[(Supabase Auth / PostgreSQL / Storage)]
+  F --> V[OpenCV / YOLO]
+  V --> G[Gemini API]
+  F <--> R[(Redis)]
+  F --> D[Discord 연동]
+```
+
+[상세 아키텍처 및 감지·분석 시퀀스](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/docs/architecture.md)
+
+## 기술 스택
+
+| 분야 | 기술 |
+|---|---|
+| Frontend | React 18, Vite, JavaScript, CSS |
+| Backend | Python, FastAPI, Pydantic, uv |
+| AI/Vision | OpenCV, YOLO, Gemini API |
+| Database/Auth | Supabase PostgreSQL, Supabase Auth, private Storage |
+| 실시간 알림 | Redis Pub/Sub, Server-Sent Events (SSE) |
+| 외부 알림 | Discord OAuth / Bot / DM |
+| 협업 | GitHub, Git |
+
+## 김민철 (joel10195) 담당 역할
+
+- 백엔드 API 및 데이터베이스 설계, SQLite 개발 환경에서 Supabase PostgreSQL로 전환
+- 사용자 프로필, 피드백 CRUD, 관리자 사용자·피드백 관리 및 감사 로그 API 구현
+- 사용자·관리자 권한 확인 및 회원가입 시 프로필 생성 연동
+- GitHub 저장소 관리, PR 병합 및 프로젝트 일정 관리
+
+## 설계 문서
+
+| 문서 | 설명 |
+|---|---|
+| [시스템 아키텍처](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/docs/architecture.md) | 시스템 구성도, 감지·분석 시퀀스 |
+| [API 명세서](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/docs/api-design.md) | 인증·감지·분석·알림·관리자·Discord API |
+| [DB 설계서](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/docs/database-design.md) | Supabase 14개 테이블, 논리·물리 ERD, PK/FK/제약조건 |
+| [화면 설계서](https://github.com/encore-ai-campus/aio-03-p1-team2/blob/main/docs/screen-design.md) | 화면 IA, 화면 18장, API 연결 |
+
+---
+
+## 프론트엔드 개발 및 실행 가이드
 
 React 18 + Vite 기반 NoteCam 프론트엔드입니다. 서비스 코드, 자동 검사와 개발용 미리보기를 관리합니다. 의존성 설치와 npm 명령은 `frontend/`에서 실행합니다.
 
-## 실행
+### 실행
 
 ```powershell
 cd frontend
@@ -10,7 +92,7 @@ npm ci
 npm run dev
 ```
 
-기본 접속 주소는 `http://localhost:5173`입니다. 백엔드는 `../aio-03-p1-team2` 저장소의 실행 안내를 따릅니다.
+기본 접속 주소는 `http://localhost:5173`입니다. 백엔드는 [NoteCam Backend](https://github.com/joel10195/aio-03-p1-team2-Back) 저장소의 실행 안내를 따릅니다.
 
 API 기본 주소는 `http://127.0.0.1:8000`입니다. 변경하려면 `frontend/.env`에 아래 값을 설정하고 개발 서버를 다시 실행합니다.
 
@@ -20,7 +102,7 @@ VITE_API_BASE_URL=http://127.0.0.1:8000
 
 실제 프론트 주소를 백엔드의 `CORS_ORIGINS`에도 등록해야 합니다. 프론트 환경 변수에는 서버 전용 비밀 키를 넣지 않습니다.
 
-## 디렉터리 구조
+### 디렉터리 구조
 
 ```text
 frontend/
@@ -77,7 +159,7 @@ frontend/
 
 저장소 루트의 `Image/`는 디자인 원본 보관용입니다. 앱은 `frontend/src/assets/`와 `frontend/public/`의 자산을 사용합니다. `node_modules/`와 `dist/`는 설치·빌드 결과이며 Git으로 관리하지 않습니다.
 
-## 코드 배치 기준
+### 코드 배치 기준
 
 - `app`: 여러 기능을 연결하는 앱 구성과 탐색 메뉴. 기능별 API 요청은 여기에 두지 않습니다.
 - `features/기능명`: 페이지, 기능 전용 컴포넌트, 상태 관리 훅, API, 스타일을 함께 둡니다.
@@ -89,7 +171,7 @@ frontend/
 
 현재 메뉴를 다시 클릭하면 `PageRefreshContext`로 재조회합니다. 작성 중인 입력·검색 조건·페이지 위치를 유지하며, 지원하는 목록은 기존 내용을 표시한 채 갱신 상태를 안내합니다. 프로필·실시간 보기 재클릭은 공통 재조회에서 제외합니다. `useApiResource.refresh()`와 화면별 새로고침은 해당 데이터만 다시 조회합니다.
 
-## 현재 기능 범위
+### 현재 기능 범위
 
 | 대상        | 메뉴                | 주요 기능                                                                                      |
 | ----------- | ------------------- | ---------------------------------------------------------------------------------------------- |
@@ -123,7 +205,7 @@ Discord 로그인과 기존 계정 연결, DM 수신 설정·테스트 발송·�
 
 알림 목록은 최근 20건이며 배지는 그중 읽지 않은 개수입니다. 관리자도 본인 알림만 수신합니다. 일반 사용자 대시보드의 최근 알림은 같은 구독과 읽음 상태를 재사용합니다.
 
-## 검사와 포맷
+### 검사와 포맷
 
 아래 명령은 `frontend/`에서 실행합니다.
 
